@@ -70,3 +70,8 @@ This repository is configured with GitHub Actions (`.github/workflows/deploy.yml
 ### 2. Google AI Studio / Cloud Run
 1. Verify compilation passes cleanly (`npm run build`).
 2. Click the **Share** or **Deploy** button in Google AI Studio to deploy directly to Google Cloud Run.
+
+
+## Copyright & third-party content
+
+© 2026 Kandula Paul Saketh Maurya for the original project code and documentation. Brand identifiers, product photography, fonts, libraries, and other third-party materials remain subject to their respective owners' terms. This repository does not include a separate project-wide reuse license.
