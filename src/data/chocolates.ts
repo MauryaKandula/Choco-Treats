@@ -7,6 +7,8 @@ import logoWordmarkImg from '../assets/images/IMG-20261108-WA0049_2c66fa76.jpg';
 import logoSealImg from '../assets/images/IMG-20261108-WA0050_bc5ac010.jpg';
 import flavorsNotesImg from '../assets/images/image_4ddbd81e.png';
 
+import { WHATSAPP_NUMBER } from '../lib/release-config.ts';
+
 // Product images generated and local references
 export const PRODUCT_IMAGES = {
   hero: heroImg,
@@ -313,7 +315,7 @@ export const DEFAULT_BUSINESS_CONFIG: BusinessConfig = {
   tagline: 'A Little Luxury in Every Bite',
   ownerName: 'Amanya',
   ownerEmail: 'puchakaralaamanya@gmail.com',
-  whatsappNumber: '',
+  whatsappNumber: WHATSAPP_NUMBER,
   showConfirmedPrices: true, // Confirmed: ₹25 for customer orders, ₹15 for bulk/retailer orders
   customerPiecePrice: 25,
   bulkPiecePrice: 15,

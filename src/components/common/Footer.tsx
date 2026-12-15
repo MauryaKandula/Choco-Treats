@@ -192,7 +192,7 @@ export const Footer: React.FC = () => {
           </div>
 
           {/* Owner configuration trigger button */}
-          <div className="flex items-center gap-3">
+          {import.meta.env.DEV && <div className="flex items-center gap-3">
             <button
               onClick={() => setIsOwnerConfigOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4A2C1E]/70 hover:bg-[#5C3626] text-[#D7BD96] text-[11px] font-medium transition-colors cursor-pointer border border-[#C99C76]/20"
@@ -201,7 +201,7 @@ export const Footer: React.FC = () => {
               <Settings className="w-3 h-3" />
               <span>Owner Settings</span>
             </button>
-          </div>
+          </div>}
         </div>
       </div>
     </footer>
