@@ -8,6 +8,8 @@ import {
 } from '../types/index.ts';
 import { DEFAULT_BUSINESS_CONFIG, INITIAL_PRODUCTS, PRODUCT_IMAGES } from '../data/chocolates.ts';
 
+import { cartItemKey, describeFlavors } from '../lib/order-utils.ts';
+
 interface AppContextType {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
@@ -55,7 +57,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter(item => item && typeof item.product?.id === 'string' && typeof item.product?.name === 'string' && Number.isInteger(item.quantity) && item.quantity > 0) : [];
     } catch {
       return [];
     }
@@ -64,6 +67,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Business configuration state
   const [businessConfig, setBusinessConfig] = useState<BusinessConfig>(() => {
     try {
+      if (!import.meta.env.DEV) return DEFAULT_BUSINESS_CONFIG;
       const saved = localStorage.getItem(CONFIG_STORAGE_KEY);
       return saved ? { ...DEFAULT_BUSINESS_CONFIG, ...JSON.parse(saved) } : DEFAULT_BUSINESS_CONFIG;
     } catch {
@@ -81,7 +85,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     try {
-      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(businessConfig));
+      if (import.meta.env.DEV) localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(businessConfig));
     } catch (e) {
       console.warn('Failed to save config to localStorage', e);
     }
@@ -124,12 +128,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     setCart((prev) =>
-      prev.map((item) => (item.product.id === productId ? { ...item, quantity } : item))
+      prev.map((item) => (cartItemKey(item) === productId ? { ...item, quantity } : item))
     );
   };
 
   const removeFromCart = (productId: string) => {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+    setCart((prev) => prev.filter((item) => cartItemKey(item) !== productId));
   };
 
   const clearCart = () => {
@@ -137,15 +141,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addCustomBoxToCart = (boxOrder: CustomBoxOrder) => {
+    const flavorText = describeFlavors(boxOrder.selectedFlavors, products, boxOrder.boxSize);
+    if (!flavorText) { showToast('Please select exactly the number of pieces in your box.'); return; }
+    const customId = `custom-box-${crypto.randomUUID()}`;
     const custPrice = boxOrder.boxSize * (businessConfig.customerPiecePrice || 25);
     const bulkPrice = boxOrder.boxSize * (businessConfig.bulkPiecePrice || 15);
     const mouldText = boxOrder.mouldPreference ? ` · Mould: ${boxOrder.mouldPreference}` : '';
     const recipeText = boxOrder.recipePreference ? ` · Recipe: ${boxOrder.recipePreference}` : '';
 
     const customProduct: ChocolateProduct = {
-      id: `custom-box-${Date.now()}`,
+      id: customId,
       name: `Custom ${boxOrder.boxSize}-Piece Gift Box`,
-      slug: `custom-box-${Date.now()}`,
+      slug: customId,
       category: 'gifts',
       shortDescription: `Bespoke gift box for ${boxOrder.occasion} with personalized ribbon & message`,
       detailedDescription: `Custom crafted assortment (${boxOrder.boxSize} pieces). Wrapper style: ${boxOrder.wrapperStyle}${mouldText}${recipeText}. Personalized message: "${boxOrder.customText}". Desired Date: ${boxOrder.desiredDate || 'Flexible'}.`,
@@ -171,12 +178,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       customProduct,
       1,
       boxOrder.wrapperStyle,
-      `Occasion: ${boxOrder.occasion}${mouldText}${recipeText}. Message: "${boxOrder.customText}". Date: ${boxOrder.desiredDate || 'TBD'}`
+      `Flavors: ${flavorText}. Occasion: ${boxOrder.occasion}${mouldText}${recipeText}. Message: "${boxOrder.customText}". Date: ${boxOrder.desiredDate || 'TBD'}. Special instructions: ${boxOrder.specialInstructions || 'None'}`
     );
     setIsCartOpen(true);
   };
 
   const updateBusinessConfig = (updates: Partial<BusinessConfig>) => {
+    if (!import.meta.env.DEV) return;
     setBusinessConfig((prev) => ({ ...prev, ...updates }));
     showToast('Boutique settings updated');
   };

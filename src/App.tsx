@@ -19,6 +19,8 @@ import { OwnerConfigModal } from './components/common/OwnerConfigModal.tsx';
 import { ChocolateCursorEffect } from './components/common/ChocolateCursorEffect.tsx';
 import { CheckCircle2 } from 'lucide-react';
 
+import { ORDERS_ENABLED } from './lib/release-config.ts';
+
 const RevealSection: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const prefersReducedMotion = useReducedMotion();
 
@@ -55,6 +57,7 @@ const MainContent: React.FC = () => {
 
       {/* Top Bar adhering to Top Bar Contract */}
       <Navbar />
+      {!ORDERS_ENABLED && <div role="status" className="bg-[#442719] text-[#FAF1E6] px-4 py-3 text-center text-sm">Boutique preview — ordering is not open yet.</div>}
 
       {/* Active Screen Rendering with smooth motion fade & slide-up transitions & mobile bottom bar clearance */}
       <main className="flex-1 pb-20 md:pb-0">
@@ -105,7 +108,7 @@ const MainContent: React.FC = () => {
       {/* Overlays & Drawers */}
       <CartDrawer />
       <PolicyModal />
-      <OwnerConfigModal />
+      {import.meta.env.DEV && <OwnerConfigModal />}
 
       {/* Toast Notification */}
       <AnimatePresence>

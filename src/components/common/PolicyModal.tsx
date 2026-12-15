@@ -47,8 +47,7 @@ export const PolicyModal: React.FC = () => {
           content: (
             <div className="space-y-4 text-xs sm:text-sm text-[#442719]/85 leading-relaxed">
               <p>
-                Because our chocolates are made with pure cocoa butter and zero artificial hydrogenated fats,
-                they reward proper care:
+                Follow the storage and use-by instructions on the supplied product label. General chocolate care guidance:
               </p>
               <h4 className="font-semibold text-[#281711] pt-1">Ideal Storage Temperature</h4>
               <p>
@@ -85,9 +84,11 @@ export const PolicyModal: React.FC = () => {
               <h4 className="font-semibold text-[#281711] pt-1">Modifications & Cancellations</h4>
               <p>
                 For standard pieces, modifications are welcomed up to 24 hours before your scheduled dispatch.
-                For personalized gift boxes with custom-printed tags or custom ribbons, changes must be made
-                before printing and packaging commences.
+                For personalized gift boxes with custom-printed tags or custom ribbons, changes must be requested
+                before printing and packaging commences. Any cancellation charge must be disclosed before confirmation. These terms do not limit statutory consumer rights.
               </p>
+              <h4 className="font-semibold text-[#281711] pt-1">Refunds & complaints</h4>
+              <p>Contact the boutique promptly about defective, damaged, unsafe, incorrect or materially misdescribed items or delivery problems. Remedies, including applicable refunds or replacements, will follow consumer law. A restriction on change-of-mind returns for personalized or perishable goods does not remove these rights.</p>
             </div>
           ),
         };
@@ -102,10 +103,10 @@ export const PolicyModal: React.FC = () => {
                 At {businessConfig.brandName}, we value your privacy and simplicity:
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
-                <li>We do not sell, rent, or trade your personal information.</li>
-                <li>Your shopping cart items are stored only in your own device's local browser storage.</li>
-                <li>Your contact details and address are used exclusively to process your chocolate inquiry and coordinate delivery.</li>
-                <li>No invasive trackers, ad pixels, or third-party marketing scripts are embedded.</li>
+                <li>Your enquiry details are included in the message you choose to send to the boutique via WhatsApp or email. These services process data under their own privacy terms.</li>
+                <li>Your shopping bag, including any personalization notes, is stored in local browser storage. Clear the bag or your browser site data to remove it from this device.</li>
+                <li>Contact and delivery information is entered to prepare an enquiry; the recipient receives it when you send the message. Do not include payment credentials or sensitive information.</li>
+                <li>Hosting and external font providers may process technical connection data. For privacy questions or requests, contact <a className="underline" href={`mailto:${businessConfig.ownerEmail}`}>{businessConfig.ownerEmail}</a>.</li>
               </ul>
             </div>
           ),

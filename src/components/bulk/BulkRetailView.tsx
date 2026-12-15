@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { Store, Coffee, Gift, Briefcase, Send, CheckCircle2, Copy, Mail, Sparkles } from 'lucide-react';
 
+import { validPhone, validWhatsAppNumber } from '../../lib/order-utils.ts';
+import { ORDERS_ENABLED } from '../../lib/release-config.ts';
+
 export const BulkRetailView: React.FC = () => {
   const { businessConfig, showToast } = useApp();
 
@@ -47,7 +50,8 @@ export const BulkRetailView: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contactName.trim() || !phone.trim()) {
+    if (!ORDERS_ENABLED) { showToast('Ordering is not open yet.'); return; }
+    if (!contactName.trim() || !validPhone(phone)) {
       showToast('Please enter your contact name and phone number');
       return;
     }
@@ -55,7 +59,7 @@ export const BulkRetailView: React.FC = () => {
     const fullMessage = buildInquiryMessage();
     setSubmittedMessage(fullMessage);
 
-    if (businessConfig.whatsappNumber) {
+    if (validWhatsAppNumber(businessConfig.whatsappNumber)) {
       const cleanPhone = businessConfig.whatsappNumber.replace(/[^0-9]/g, '');
       const encodedMsg = encodeURIComponent(fullMessage);
       const waUrl = `https://wa.me/${cleanPhone}?text=${encodedMsg}`;
@@ -66,7 +70,8 @@ export const BulkRetailView: React.FC = () => {
   };
 
   const handleEmailInquiry = () => {
-    if (!contactName.trim() || !phone.trim()) {
+    if (!ORDERS_ENABLED) { showToast('Ordering is not open yet.'); return; }
+    if (!contactName.trim() || !validPhone(phone)) {
       showToast('Please enter your contact name and phone number first');
       return;
     }
@@ -79,10 +84,10 @@ export const BulkRetailView: React.FC = () => {
     window.location.href = `mailto:${businessConfig.ownerEmail}?subject=${subject}&body=${body}`;
   };
 
-  const copyToClipboard = () => {
+  const copyToClipboard = async () => {
     if (submittedMessage) {
-      navigator.clipboard.writeText(submittedMessage);
-      showToast('Inquiry message copied to clipboard');
+      try { await navigator.clipboard.writeText(submittedMessage); showToast('Inquiry message copied to clipboard'); }
+      catch { showToast('Could not copy automatically. Select the inquiry text and copy manually.'); }
     }
   };
 

@@ -29,19 +29,19 @@ A bespoke, mobile-first web boutique for **ChocoTreat**, a small-batch, home-bas
 - **WhatsApp-First Ordering Flow**: Persistent `localStorage` inquiry bag, client-side validation, formatted WhatsApp checkout generator, and instant Demo Mode clipboard copy fallback.
 - **Local Delivery Pincode Checker**: Real verification against configurable serviceable pincodes.
 - **Bulk & Café Supply Portal**: Dedicated B2B wholesale inquiry generator for coffee shops, retail stocking, corporate gifting, and return favors.
-- **Owner Boutique Settings**: Discreet footer control to update brand spelling, WhatsApp number, pricing visibility (`Price on Request` vs tentative `₹15` / `₹25 MRP`), and serviceable pincodes.
+- **Owner Boutique Settings**: Local development-only footer control to update brand spelling, WhatsApp number, pricing visibility (`Price on Request` vs tentative `₹15` / `₹25 MRP`), and serviceable pincodes.
 
 ---
 
 ## Local Development
 
 ### Prerequisites
-- Node.js 18+ and npm
+- Node.js 22.12+ and npm
 
 ### Run Locally
 ```bash
 # 1. Install dependencies
-npm install
+npm ci
 
 # 2. Start development server on port 3000
 npm run dev
@@ -60,6 +60,10 @@ npm run preview
 ```
 
 ---
+
+## Commercial release
+
+GitHub Pages is for the noncommercial project preview only, not an online business. See [release checklist](docs/RELEASE_CHECKLIST.md) for production hosting, test gates, food licensing, trademark and asset requirements. Production order submission is disabled by default; only set `VITE_ENABLE_ORDERS=true` after owner approval. Owner settings are available in local development only. Configure the verified public WhatsApp number using `VITE_WHATSAPP_NUMBER`.
 
 ## Deployments
 

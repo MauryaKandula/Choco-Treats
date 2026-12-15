@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { X, Plus, Minus, Trash2, ShoppingBag, Send, Copy, CheckCircle2, ArrowRight, Mail } from 'lucide-react';
 
+import { cartItemKey, validPhone, validWhatsAppNumber } from '../../lib/order-utils.ts';
+import { ORDERS_ENABLED } from '../../lib/release-config.ts';
+
 export const CartDrawer: React.FC = () => {
   const {
     cart,
@@ -74,8 +77,16 @@ export const CartDrawer: React.FC = () => {
     return messageLines.join('\n');
   };
 
+  const validateOrder = () => {
+    if (!ORDERS_ENABLED) { showToast('Ordering is not open yet. Please check back after launch.'); return false; }
+    if (!cart.length || !customerName.trim() || !validPhone(phone)) { showToast('Please add products and enter a valid name and phone number'); return false; }
+    if (fulfillmentType === 'delivery' && (!locality.trim() || !/^\d{6}$/.test(pincode.trim()))) { showToast('Please enter your delivery locality and a valid six-digit pincode'); return false; }
+    return true;
+  };
+
   const handleCheckoutSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!validateOrder()) return;
 
     if (!customerName.trim()) {
       showToast('Please enter your name');
@@ -93,7 +104,7 @@ export const CartDrawer: React.FC = () => {
     const fullMessage = buildOrderMessage();
     setGeneratedMessage(fullMessage);
 
-    if (businessConfig.whatsappNumber && businessConfig.whatsappNumber.trim()) {
+    if (validWhatsAppNumber(businessConfig.whatsappNumber)) {
       const cleanNumber = businessConfig.whatsappNumber.replace(/[^0-9]/g, '');
       const encoded = encodeURIComponent(fullMessage);
       const url = `https://wa.me/${cleanNumber}?text=${encoded}`;
@@ -104,6 +115,7 @@ export const CartDrawer: React.FC = () => {
   };
 
   const handleEmailSubmit = () => {
+    if (!validateOrder()) return;
     if (!customerName.trim() || !phone.trim()) {
       showToast('Please fill in your name and phone number first');
       return;
@@ -117,10 +129,10 @@ export const CartDrawer: React.FC = () => {
     window.location.href = `mailto:${businessConfig.ownerEmail}?subject=${subject}&body=${body}`;
   };
 
-  const copyOrderSummary = () => {
+  const copyOrderSummary = async () => {
     if (generatedMessage) {
-      navigator.clipboard.writeText(generatedMessage);
-      showToast('Order enquiry copied to clipboard!');
+      try { await navigator.clipboard.writeText(generatedMessage); showToast('Order enquiry copied to clipboard!'); }
+      catch { showToast('Could not copy automatically. Select the order summary and copy manually.'); }
     }
   };
 
@@ -276,7 +288,7 @@ export const CartDrawer: React.FC = () => {
                         <div className="flex items-center border border-[#D7BD96]/45 rounded-lg bg-white shadow-2xs">
                           <button
                             type="button"
-                            onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
+                            onClick={() => updateQuantity(cartItemKey(item), item.quantity - 1)}
                             className="min-h-[44px] min-w-[38px] flex items-center justify-center hover:bg-[#FAF1E6] text-[#4A2C1E] cursor-pointer touch-press"
                             aria-label="Decrease quantity"
                           >
@@ -287,7 +299,7 @@ export const CartDrawer: React.FC = () => {
                           </span>
                           <button
                             type="button"
-                            onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
+                            onClick={() => updateQuantity(cartItemKey(item), item.quantity + 1)}
                             className="min-h-[44px] min-w-[38px] flex items-center justify-center hover:bg-[#FAF1E6] text-[#4A2C1E] cursor-pointer touch-press"
                             aria-label="Increase quantity"
                           >
@@ -296,7 +308,7 @@ export const CartDrawer: React.FC = () => {
                         </div>
 
                         <button
-                          onClick={() => removeFromCart(item.product.id)}
+                          onClick={() => removeFromCart(cartItemKey(item))}
                           className="min-h-[44px] min-w-[38px] flex items-center justify-center text-[#7D4C35] hover:text-red-700 cursor-pointer touch-press"
                           aria-label="Remove item"
                         >
