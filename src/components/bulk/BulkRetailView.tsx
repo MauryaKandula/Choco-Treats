@@ -342,37 +342,44 @@ export const BulkRetailView: React.FC = () => {
             <div className="soft-surface-card p-5 sm:p-6 rounded-2xl">
               <div className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-[#7D4C35] mb-2">
                 <Sparkles className="w-4 h-4 text-[#C99C76]" />
-                <span>Official Rate & Service Card</span>
+                <span>Official 7-Tier Rate Card</span>
               </div>
               <h3 className="font-serif-luxury font-bold text-2xl text-[#362016] mb-4">
-                Transparent Pricing & Services
+                Customer vs. Bulk / Retailer Pricing
               </h3>
 
-              <div className="space-y-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-[#F8EFE4]/90 border border-[#D7BD96]/35 flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-[#362016] block text-sm">Bulk & Retailer Rate</span>
-                    <span className="text-[#7D4C35]">Cafés, stores, return gifts & wholesale</span>
+              <div className="space-y-2.5 text-xs">
+                {[
+                  { tier: 'Coffee Tier (Coffee, Coffee Crunch)', single: '₹15', bulk: '₹12' },
+                  { tier: 'Classic Heritage (Milk Chocolate)', single: '₹15', bulk: '₹12' },
+                  { tier: 'Roasted Dry Fruits (Badam, Pista, Cashew)', single: '₹20', bulk: '₹15' },
+                  { tier: 'Fruit Infusions (Raspberry, Blueberry)', single: '₹25', bulk: '₹20' },
+                  { tier: 'Signature Pastry (Kunafa Collection)', single: '₹30', bulk: '₹25' },
+                  { tier: 'Bespoke 6-Pack (Custom Mould & Recipe)', single: '₹100', bulk: '₹80' },
+                  { tier: 'Curated 12-Box (Celebration Gift Box)', single: '₹240', bulk: '₹180' },
+                ].map((row) => (
+                  <div
+                    key={row.tier}
+                    className="p-3 rounded-xl bg-[#F8EFE4]/90 border border-[#D7BD96]/35 flex items-center justify-between gap-2"
+                  >
+                    <span className="font-semibold text-[#362016]">{row.tier}</span>
+                    <div className="flex items-center gap-2 shrink-0 font-mono">
+                      <span className="text-[#7D4C35] text-[11px]">Single {row.single}</span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-800 text-white font-bold">
+                        Bulk {row.bulk}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-xl font-bold font-mono text-[#7D4C35]">₹15 / pc</span>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-[#F8EFE4]/90 border border-[#D7BD96]/35 flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-[#362016] block text-sm">Customer Order Rate</span>
-                    <span className="text-[#7D4C35]">Individual retail & personal gift orders</span>
-                  </div>
-                  <span className="text-xl font-bold font-mono text-[#362016]">₹25 / pc</span>
-                </div>
+                ))}
               </div>
 
               <div className="mt-5 pt-4 border-t border-[#D7BD96]/35 space-y-3 text-xs sm:text-sm text-[#4A2C1E]/85 leading-relaxed">
                 <div>
                   <h4 className="font-semibold text-[#362016] mb-0.5">
-                    • All 6 Core Flavors + Kunafa Trials
+                    • Automatic Bulk Unlock (12+ Pieces)
                   </h4>
                   <p className="text-xs">
-                    Coffee, Coffee Crunch, Badam, Pista, Cashew, and Milk Chocolate—plus Blueberry and Raspberry Kunafa trial batches.
+                    Orders of 12+ pieces or retailer partnership inquiries automatically qualify for our wholesale Bulk rate across all flavors.
                   </p>
                 </div>
 

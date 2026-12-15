@@ -1,0 +1,1243 @@
+# CHOCO BY AMMU — FINAL PRODUCTION RELEASE V1.0
+
+## 01. Primary Objective
+
+Act as an autonomous senior software engineering and digital commerce team responsible for delivering a premium, commercially deployable, fully functional e-commerce platform.
+
+This is a real business with a purchased domain. It is no longer a prototype.
+
+Transform the current ChocoTreat application into the final production release of Choco by Ammu.
+
+Complete the actual implementation, not just the planning.
+
+The finished website must be visually exceptional, reliable, secure, responsive, legally prepared, maintainable and ready to receive real customer orders once the necessary business approvals and external services are configured.
+
+## 02. Confirmed Project Information
+
+- Official brand: Choco by Ammu
+- Official purchased domain: chocobyammu.com
+- Production URL: https://chocobyammu.com
+- Secondary domain: https://www.chocobyammu.com
+- Business order number: +91 8121216789
+- WhatsApp Business number: +91 8121216789
+- WhatsApp link: https://wa.me/918121216789
+- GitHub repository: https://github.com/MauryaKandula/Choco-Treats
+- Existing preview: https://mauryakandula.github.io/Choco-Treats/
+- Existing release branch: release/chocobyammu-readiness
+- Production hosting: Cloudflare Pages with compatible backend services
+- Currency: INR
+- Initial business market: India
+- Initial delivery region: Visakhapatnam, subject to confirmed serviceable areas.
+
+The domain has already been purchased. Do not suggest buying another domain.
+
+The developer will push the finalized application to GitHub and connect the repository to Cloudflare.
+
+Authentic product photographs, product names, pricing, certificates and business documentation will be provided through Google Drive later.
+
+Prepare the complete infrastructure now so the future assets can be incorporated without another major redevelopment.
+
+## 03. Engineering Execution Protocol
+
+Before making changes:
+
+1. Inspect the entire current project.
+2. Inspect the existing GitHub repository and release branch if accessible.
+3. Identify existing functionality, bugs, dependencies and incomplete implementations.
+4. Establish a rollback point.
+5. Create a prioritized implementation plan.
+6. Implement the plan systematically.
+7. Run actual tests after each major stage.
+8. Complete a final regression and security review.
+
+Preserve working features and useful existing fixes.
+
+Do not revert previously implemented functionality.
+
+Do not unnecessarily regenerate entire files or redesign functioning sections.
+
+If model orchestration is available, use the strongest reasoning model for architecture, complex bugs, cybersecurity, legal analysis and final validation. Use efficient models for routine implementation.
+
+Reduce token consumption through focused file inspection, incremental modifications, concise progress summaries and targeted testing.
+
+Maintain a persistent task checklist so completed tasks are not unnecessarily repeated.
+
+If an external service is unavailable, finish everything else and document the exact activation requirement.
+
+Do not stop at a conceptual plan.
+
+## 04. Final Design Direction — Contemporary Artisan Luxury
+
+Preserve the existing chocolate boutique identity while elevating it to the quality of an internationally recognized artisan confectionery brand.
+
+The visual experience should combine:
+
+- Luxury editorial art direction.
+- Contemporary premium e-commerce.
+- Refined European chocolate boutique aesthetics.
+- Apple-like visual clarity.
+- Authentic handcrafted warmth.
+- Modern responsive shopping experiences.
+
+Use a sophisticated palette:
+
+- Espresso Black: #21130F
+- Deep Cocoa: #382018
+- Rich Chocolate: #593829
+- Warm Ivory: #FAF5EC
+- Champagne Gold: #C4A477
+- Muted Caramel: #B98459
+
+Adjust these values where necessary for accessibility and visual balance.
+
+Create a consistent design system covering:
+
+- Typography.
+- Spacing.
+- Buttons.
+- Inputs.
+- Product cards.
+- Navigation.
+- Modal windows.
+- Cart drawer.
+- Checkout.
+- Product details.
+- Legal pages.
+- Administration dashboard.
+
+Use elegant serif display typography paired with a highly legible modern sans-serif.
+
+The brand should look like an established premium business, not a generic AI-generated website.
+
+Avoid excessive gradients, glassmorphism, rounded boxes, random decorative icons, excessive animation, oversized typography and clutter.
+
+## 05. Final Visual Polish
+
+Apply exceptional attention to small details.
+
+Implement:
+
+- Carefully aligned typography.
+- Consistent spacing throughout all screens.
+- Refined product-image framing.
+- Elegant editorial section layouts.
+- Subtle shadows.
+- High-quality loading states.
+- Smooth image transitions.
+- Premium button feedback.
+- Refined mobile navigation.
+- Carefully designed empty states.
+- Beautiful success and error states.
+- Consistent iconography.
+- High-quality footer.
+- Branded favicon.
+- Custom 404 page.
+- Branded loading screen only where genuinely necessary.
+
+The homepage should establish credibility and make visitors want to explore and purchase.
+
+Create a tasteful cinematic hero using existing approved assets until the authentic photographs arrive.
+
+Use intentional visual hierarchy, beautiful product presentation and clear purchase paths.
+
+Do not prioritize visual effects over shopping usability.
+
+## 06. Motion and Interaction
+
+Create buttery-smooth, restrained animations.
+
+Include:
+
+- Refined page entrance.
+- Smooth navigation transitions.
+- Product-card hover effects.
+- Elegant add-to-cart feedback.
+- Animated cart drawer.
+- Smooth product image gallery.
+- Subtle scroll reveals.
+- Responsive button interactions.
+- Smooth filtering transitions.
+- Order confirmation animation.
+- Accessible status indicators.
+
+Respect prefers-reduced-motion.
+
+Avoid autoplay music, forced introductory animations and anything that delays shopping.
+
+Maintain excellent performance on ordinary mobile devices.
+
+## 07. Mobile and Desktop Experience
+
+Create a genuinely mobile-first experience that also looks exceptional on large desktop displays.
+
+Test responsive layouts at:
+
+320px, 360px, 375px, 390px, 412px, 480px, 768px, 1024px, 1280px, 1440px and 1920px.
+
+Optimize for Android Chrome, Samsung Internet, iPhone Safari and modern desktop browsers.
+
+Ensure:
+
+- No horizontal overflow.
+- No clipped text.
+- No overlapping elements.
+- No unusable forms.
+- Comfortable touch targets.
+- Proper mobile keyboard handling.
+- Accessible navigation.
+- Fast checkout.
+- Sticky mobile purchase actions where useful.
+- Safe-area support.
+- Correct modal scrolling.
+- Proper image aspect ratios.
+- Responsive typography.
+
+The mobile website should feel as polished as a dedicated premium shopping application.
+
+## 08. Complete Website Architecture
+
+Implement individually accessible and shareable routes for:
+
+- Homepage.
+- Shop.
+- Collections.
+- Product details.
+- Search.
+- Custom chocolate boxes.
+- Personalized gifting.
+- Corporate gifting.
+- Bulk and retailer orders.
+- Cart.
+- Checkout.
+- Order confirmation.
+- Order tracking.
+- Our Story.
+- Contact.
+- FAQ.
+- Certifications.
+- Food safety and allergens.
+- Shipping and delivery.
+- Returns and refunds.
+- Cancellation policy.
+- Terms and conditions.
+- Privacy policy.
+- Grievance redressal.
+- Secure administration.
+
+Ensure browser back navigation, direct URLs, refreshes and deep links work correctly on the production domain.
+
+Every visible interactive control must perform its intended function.
+
+Remove or explicitly disable unfinished features.
+
+## 09. Homepage and Commercial Presentation
+
+Build a refined, conversion-focused homepage containing:
+
+- Premium chocolate hero.
+- Brand introduction.
+- Signature collections.
+- Featured products.
+- Custom chocolate gifting.
+- Personalized boxes.
+- Corporate and bulk ordering.
+- Artisan craftsmanship.
+- Packaging presentation.
+- Delivery availability checker.
+- Genuine certification information.
+- Frequently asked questions.
+- Professional footer.
+
+Only display authentic customer reviews, sales figures, awards and product claims when verified.
+
+Avoid fake testimonials, fake scarcity, countdown timers and artificial discount claims.
+
+## 10. Product Catalogue and Database
+
+Replace static-only product management with a production-capable catalogue system.
+
+Every product must support:
+
+- Unique ID.
+- SKU.
+- Name.
+- URL slug.
+- Category.
+- Description.
+- Multiple images.
+- Image alt text.
+- Retail price.
+- Wholesale price.
+- MRP.
+- Approved discounts.
+- Net quantity.
+- Ingredients.
+- Allergens.
+- Cross-contamination information.
+- Dietary information.
+- Shelf life.
+- Storage requirements.
+- Stock quantity.
+- Availability.
+- Minimum order quantity.
+- Packaging options.
+- Product variations.
+- Customization options.
+- Production lead time.
+- SEO information.
+- Draft and published states.
+
+Preserve existing ₹25 retail and ₹15 wholesale values only as existing catalogue information pending owner verification.
+
+Do not assume these are the final prices for every product.
+
+Build working search, category filters, sorting, product galleries, quantity selection, related products and purchase controls.
+
+## 11. Future Google Drive Asset Integration
+
+Prepare a clean product and asset import system for the Google Drive folder that will be supplied later.
+
+Support CSV and JSON import/export.
+
+Prepare an organized workflow for:
+
+- Product photographs.
+- Product names.
+- Prices.
+- Packaging photographs.
+- Logos.
+- Certificates.
+- Ingredient information.
+- Allergen information.
+- Business details.
+- Authentic customer reviews.
+
+When assets are supplied, verify their relationship to the correct products before publication.
+
+Optimize public images using appropriate formats such as WebP and AVIF.
+
+Preserve high-quality originals.
+
+Do not permanently depend on unreliable Google Drive image hotlinks.
+
+Do not publicly upload private certificates or personal identity documents.
+
+Do not publish fabricated products, ingredient claims or certificate details.
+
+## 12. Custom Chocolate Box Builder
+
+Preserve and enhance the existing builder.
+
+Support:
+
+- Multiple box sizes.
+- Individual flavour counts.
+- Wrapper selection.
+- Ribbon selection.
+- Packaging.
+- Custom mould inquiries.
+- Recipe customization inquiries.
+- Personalized gift messages.
+- Occasion selection.
+- Requested delivery dates.
+- Special instructions.
+- Live price estimates.
+
+Validate exact piece counts.
+
+Preserve every customization throughout cart, checkout, database order records, administration and notifications.
+
+Different customizations must remain independently editable.
+
+Prevent incomplete and invalid configurations.
+
+Clearly distinguish fixed-price purchases from custom orders requiring quotation.
+
+## 13. Production Shopping Cart
+
+Implement a fully functional cart with:
+
+- Persistent cart items.
+- Independent variation identities.
+- Accurate quantity changes.
+- Product removal.
+- Custom box support.
+- Delivery estimates.
+- Discount handling.
+- Tax handling where applicable.
+- Stock checks.
+- Price-change detection.
+- Accurate order totals.
+- Guest checkout.
+
+All final prices, inventory and discount calculations must be validated server-side.
+
+Never trust prices or totals submitted by the browser.
+
+Do not store unnecessary personal information in localStorage.
+
+## 14. Real Checkout and Order Management
+
+Implement real database-backed orders.
+
+Collect only necessary information:
+
+- Customer name.
+- Mobile number.
+- Optional email.
+- Delivery or pickup preference.
+- Delivery address.
+- Pincode.
+- Requested delivery date.
+- Gift message.
+- Order notes.
+- Payment preference.
+
+Display the complete payable amount before confirmation.
+
+Generate unique, collision-safe order references.
+
+Persist the order successfully before displaying confirmation.
+
+Prevent duplicate submissions and repeated payment attempts.
+
+Support order states:
+
+- Pending confirmation.
+- Confirmed.
+- Awaiting payment.
+- Paid.
+- Preparing.
+- Ready for pickup.
+- Out for delivery.
+- Delivered.
+- Cancelled.
+- Refund pending.
+- Refunded.
+
+Maintain validated status transitions and a timestamped audit history.
+
+Implement secure customer order tracking without exposing other customers' information.
+
+Use high-entropy tracking credentials or appropriately verified customer access.
+
+## 15. Business SMS Notifications
+
+Mandatory business order notification number:
+
++91 8121216789
+
+Implement a genuine server-side SMS notification architecture using a supported Indian SMS provider such as MSG91 or an approved equivalent.
+
+On successful order creation, notify the business with:
+
+New Choco by Ammu order: {order_reference}. Items: {item_count}. Total: ₹{amount}. View the secure order dashboard for details.
+
+Support customer notifications for:
+
+- Order acknowledgment.
+- Order confirmation.
+- Payment confirmation.
+- Preparation updates.
+- Dispatch.
+- Pickup readiness.
+- Delivery.
+- Cancellation.
+- Refund.
+
+Implement:
+
+- Notification queue.
+- Delivery logs.
+- Retry handling.
+- Duplicate prevention.
+- Provider response verification.
+- Webhook validation.
+- Cost controls.
+- Failure alerts.
+
+Use minimal necessary personal information.
+
+Prepare Indian DLT onboarding instructions, including applicable sender registration, headers and approved templates.
+
+If live SMS credentials are missing, implement an explicitly labelled development adapter.
+
+Never claim a test SMS was actually delivered when it was only simulated.
+
+Do not send live test messages without authorization.
+
+## 16. WhatsApp Business
+
+Use the confirmed number:
+
+https://wa.me/918121216789
+
+Implement:
+
+- Floating WhatsApp support.
+- Product inquiries.
+- Personalized gift inquiries.
+- Bulk order inquiries.
+- Customer support.
+- Order-specific communication.
+
+Use properly encoded messages.
+
+Provide optional official WhatsApp Business Platform integration for automated messages.
+
+Distinguish free click-to-chat functionality from paid or approval-dependent API messaging.
+
+Do not use unofficial WhatsApp automation.
+
+A WhatsApp failure must never cause a stored order to be lost.
+
+## 17. Payments
+
+Prepare secure payment gateway integration, preferably Razorpay or an appropriate supported Indian alternative.
+
+Support:
+
+- UPI.
+- Cards.
+- Net banking.
+- Approved cash-on-delivery or pickup options.
+- Custom quotation payments.
+
+Implement server-side payment creation, signature verification, webhook validation, amount reconciliation, duplicate prevention and refund handling.
+
+Never expose secret keys.
+
+Never store card credentials.
+
+Never mark an order as paid solely based on a frontend response.
+
+Keep production online payments disabled until business KYC, gateway activation and live verification are complete.
+
+Allow approved offline payment workflows where appropriate.
+
+Do not introduce paid subscriptions without documenting them.
+
+## 18. Secure Owner Dashboard
+
+Create a premium, separate business management dashboard.
+
+Do not expose administration to ordinary customers.
+
+Remove the existing production-accessible owner settings mechanism.
+
+Implement real authentication with server-side authorization.
+
+Use an appropriate identity provider or properly configured Cloudflare Access architecture.
+
+Support:
+
+- Owner and authorized staff roles.
+- Secure login.
+- Session expiration.
+- Multi-factor authentication where supported.
+- Logout.
+- Audit logs.
+
+Dashboard functionality:
+
+- New order notifications.
+- Order acceptance.
+- Order status management.
+- Product management.
+- Image uploads.
+- Inventory.
+- Retail and wholesale pricing.
+- Custom quotations.
+- Packaging management.
+- Delivery zones.
+- Delivery fees.
+- Business opening hours.
+- Holiday settings.
+- Discount codes.
+- Customer grievances.
+- Refund management.
+- Certificate management.
+- Notification logs.
+- Order exports.
+- Sales reports.
+- Receipts or compliant invoices.
+- Temporary store closure.
+- Production capacity management.
+
+Create a mobile-friendly administration experience.
+
+The owner should be able to manage incoming orders from a smartphone without needing to edit source code.
+
+Use only actual database information for statistics.
+
+## 19. Backend and Database
+
+Preferred production architecture:
+
+- React + TypeScript + Vite frontend.
+- Cloudflare Pages hosting.
+- Cloudflare Pages Functions or Workers for backend APIs.
+- Cloudflare D1 database.
+- Cloudflare R2 or equivalent approved asset storage where needed.
+- Server-side secrets for SMS and payments.
+
+Verify compatibility with current Cloudflare services and Google AI Studio's development environment.
+
+Do not assume a backend that works in AI Studio will automatically work on Cloudflare.
+
+Make the project portable and document the production runtime.
+
+Implement database migrations, appropriate indexes, constraints, safe queries and atomic inventory/order operations.
+
+Create structured storage for:
+
+- Products.
+- Categories.
+- Variants.
+- Inventory.
+- Orders.
+- Order items.
+- Customers.
+- Payments.
+- Payment events.
+- Refunds.
+- Delivery zones.
+- Discounts.
+- Certificates.
+- Grievances.
+- Notifications.
+- Business settings.
+- Audit events.
+
+Implement backups, restoration instructions and data retention controls.
+
+Separate preview and production data.
+
+Do not allow test orders to contaminate real business records.
+
+## 20. Delivery and Fulfilment
+
+Implement configurable:
+
+- Serviceable pincodes.
+- Local delivery fees.
+- Self-pickup.
+- Minimum order amounts.
+- Delivery dates.
+- Preparation lead times.
+- Daily production capacity.
+- Holiday closures.
+- Special delivery requests.
+
+Chocolate is temperature-sensitive.
+
+Only publish packaging, temperature and shelf-life instructions approved by the owner.
+
+Do not promise nationwide shipping unless fulfilment arrangements support it.
+
+## 21. Certifications and Legal Documentation
+
+The business owner already possesses certificates and will provide them later.
+
+Build a polished Certifications and Food Safety page and a secure certificate management module.
+
+Support:
+
+- Certificate name.
+- Issuing authority.
+- Registration number.
+- Issue date.
+- Expiry date.
+- Verification URL.
+- Verification status.
+- Approved public document.
+- Renewal information.
+
+Support applicable FSSAI documentation, local business licences, GST registration, Udyam registration, trademark information and other legitimate certificates.
+
+Never assume a certificate is valid solely because it was uploaded.
+
+Verify authenticity and applicability using available official records.
+
+Never generate fake certificates or registration numbers.
+
+Allow redaction of sensitive information before public display.
+
+Store private documents securely rather than publishing them in the GitHub repository.
+
+## 22. Current Indian Regulatory Compliance
+
+Research the latest applicable regulations from official sources as of the actual implementation date.
+
+Evaluate:
+
+- FSSAI manufacturing registration and licensing.
+- Applicable e-commerce food business licensing.
+- Food labelling and display requirements.
+- Legal Metrology.
+- Consumer Protection E-Commerce Rules and amendments.
+- Dark-pattern restrictions.
+- Applicable Digital Personal Data Protection requirements.
+- GST and invoicing.
+- Andhra Pradesh and GVMC requirements.
+- Trademark law.
+- TRAI and DLT messaging requirements.
+
+Authoritative sources:
+
+https://www.fssai.gov.in/
+
+https://foscos.fssai.gov.in/
+
+https://consumeraffairs.gov.in/
+
+https://www.meity.gov.in/
+
+https://www.trai.gov.in/
+
+https://ipindia.gov.in/
+
+https://www.gst.gov.in/
+
+Create a compliance register containing:
+
+- Applicable requirement.
+- Official source.
+- Verification date.
+- Implementation status.
+- Evidence required.
+- Responsible party.
+- Outstanding action.
+
+Do not use outdated thresholds or unsupported legal assumptions.
+
+Separate software implementation from actual regulatory approval.
+
+## 23. Food Product Information
+
+Support all applicable food information fields, including:
+
+- Product name.
+- Ingredients.
+- Allergens.
+- Net quantity.
+- MRP.
+- Manufacturer details.
+- Batch identification.
+- Date marking.
+- Best-before or use-by.
+- Storage conditions.
+- Vegetarian or non-vegetarian declaration.
+- FSSAI identification.
+- Customer care information.
+- Nutrition information where required.
+
+Do not publish invented ingredients, nutritional claims or shelf-life values.
+
+Prepare configurable product label templates using owner-verified information.
+
+## 24. Legal Website Pages
+
+Implement complete and accessible pages for:
+
+- Terms and Conditions.
+- Privacy Policy.
+- Shipping and Delivery.
+- Returns and Refunds.
+- Cancellation.
+- Food Safety and Allergens.
+- Grievance Redressal.
+- Cookie and Local Storage Information.
+- Intellectual Property.
+- Certifications and Business Identity.
+
+Ensure policies reflect actual business operations and technical data handling.
+
+Protect statutory consumer rights.
+
+Implement real grievance submission and tracking.
+
+Do not introduce blanket refund exclusions that override consumer law.
+
+Do not use preselected marketing consent, hidden charges, forced account creation or other prohibited dark patterns.
+
+Keep unknown business details in an unpublished configuration state until verified.
+
+## 25. Copyright, Trademark and Licence Audit
+
+Use Choco by Ammu consistently throughout the project.
+
+Update all legacy ChocoTreat branding where appropriate:
+
+- Website titles.
+- Logo text.
+- Metadata.
+- Favicon.
+- Social previews.
+- Order confirmations.
+- SMS templates.
+- Emails.
+- WhatsApp messages.
+- Administration.
+- Documentation.
+
+Preserve original design assets where ownership is established.
+
+Audit third-party libraries, fonts, photos, icons, AI-generated assets and illustrations.
+
+Generate a third-party licence inventory and preserve required attribution notices.
+
+Prepare a trademark-clearance checklist for Choco by Ammu and similar marks, including relevant Class 30 and Class 35 considerations.
+
+Domain ownership is not trademark registration.
+
+Do not display the registered trademark symbol without verified registration.
+
+Do not apply an open-source licence to proprietary business assets without approval.
+
+## 26. Cybersecurity and Privacy
+
+Implement production-grade protection against:
+
+- SQL injection.
+- XSS.
+- CSRF.
+- Authentication bypass.
+- Broken access control.
+- Insecure direct object references.
+- Spam.
+- Brute-force attacks.
+- Price manipulation.
+- Malicious uploads.
+- Payment webhook spoofing.
+- Sensitive data exposure.
+
+Implement:
+
+- Server-side validation.
+- Parameterized queries.
+- Secure authentication.
+- Appropriate CORS.
+- Content Security Policy.
+- HTTPS.
+- Security headers.
+- Rate limiting.
+- Anti-bot protection where appropriate.
+- Verified webhooks.
+- Secret management.
+- Restricted administration APIs.
+- Safe error handling.
+- Dependency auditing.
+
+Never place secrets in VITE-prefixed environment variables, client-side code or GitHub.
+
+Do not log sensitive customer information unnecessarily.
+
+Avoid excessive tracking.
+
+Implement appropriate privacy controls, access restrictions and retention policies.
+
+## 27. SEO for the Purchased Domain
+
+Use https://chocobyammu.com as the canonical production origin.
+
+Configure:
+
+- Canonical URLs.
+- Domain-specific page titles.
+- Meta descriptions.
+- Sitemap.xml.
+- Robots.txt.
+- Open Graph.
+- Social sharing previews.
+- Product structured data.
+- Organization structured data.
+- Appropriate local business structured data.
+- Breadcrumb structured data.
+- Semantic HTML.
+- Search-engine-friendly product rendering.
+- Google Search Console verification support.
+
+Ensure all production assets and routes work at the domain root.
+
+Remove hardcoded GitHub Pages subdirectory assumptions from production builds.
+
+Configure preview environments to avoid unwanted indexing.
+
+Prepare a redirect from www.chocobyammu.com to chocobyammu.com.
+
+Do not generate fake product ratings or review markup.
+
+## 28. Premium Performance Optimization
+
+Optimize for fast mobile loading and smooth desktop interactions.
+
+Target:
+
+- Lighthouse Performance: 95+.
+- Accessibility: 95+.
+- Best Practices: 95+.
+- SEO: 95+.
+- LCP: 2.5 seconds or better.
+- CLS: 0.1 or lower.
+- INP: 200 milliseconds or better.
+
+Report actual measurements rather than claiming targets were achieved without testing.
+
+Implement:
+
+- Image compression.
+- Responsive image sizes.
+- Lazy loading.
+- Code splitting.
+- Font optimization.
+- Efficient caching.
+- Appropriate image preloading.
+- Minimal JavaScript.
+- Optimized animation rendering.
+
+Remove confirmed unused dependencies and redundant AI Studio development components.
+
+Do not introduce unnecessary Gemini API usage into customer shopping operations.
+
+## 29. Full Automated Testing
+
+Create and execute an appropriate automated test suite.
+
+Use suitable tools such as Vitest, Testing Library and Playwright.
+
+Test all major functions:
+
+- Product browsing.
+- Search.
+- Filtering.
+- Sorting.
+- Product details.
+- Shopping cart.
+- Product variations.
+- Quantity changes.
+- Custom box composition.
+- Price calculations.
+- Discounts.
+- Delivery fees.
+- Phone validation.
+- Pincode validation.
+- Checkout.
+- Order creation.
+- Database persistence.
+- Order tracking.
+- Inventory reservation.
+- SMS adapter.
+- WhatsApp links.
+- Payment verification.
+- Refunds.
+- Administration.
+- Authentication.
+- Authorization.
+- Certificate publication.
+- Grievance submission.
+
+Perform end-to-end customer and business owner tests.
+
+Test failure scenarios:
+
+- Empty cart.
+- Invalid quantities.
+- Out-of-stock products.
+- Duplicate orders.
+- Failed payments.
+- Failed SMS.
+- Interrupted network.
+- Unauthorized API requests.
+- Expired sessions.
+- Database errors.
+- Broken images.
+- Direct URL access.
+- Page refresh.
+- Browser navigation.
+
+Use synthetic data and test payment credentials.
+
+Never send real messages or process live payments during automated testing without explicit approval.
+
+## 30. Manual Quality Assurance
+
+Inspect every page visually at mobile, tablet and desktop sizes.
+
+Check:
+
+- Alignment.
+- Typography.
+- Layout consistency.
+- Navigation.
+- Image loading.
+- Mobile menu.
+- Search.
+- Cart.
+- Checkout.
+- Forms.
+- Animations.
+- Modals.
+- Keyboard accessibility.
+- Error messages.
+- Loading states.
+- Dark-pattern compliance.
+- Legal links.
+- Footer.
+- Contact information.
+- WhatsApp number.
+
+Fix all identified defects.
+
+Inspect the browser console for runtime errors and warnings.
+
+Do not report browser tests as completed if the runtime does not support them.
+
+## 31. GitHub Repository Finalization
+
+Prepare the repository for the developer's final push.
+
+Use a clean project structure.
+
+Include:
+
+- README.md
+- .env.example
+- .gitignore
+- Deployment configuration.
+- Database migrations.
+- Tests.
+- CI workflow.
+- Third-party licence notices.
+- Production configuration documentation.
+- Security documentation.
+- Compliance register.
+- Owner manual.
+- Rollback instructions.
+
+Ensure no secrets, private certificates, customer records, local caches or unnecessary development files are committed.
+
+Use reproducible dependency installation with an appropriate lockfile.
+
+Run:
+
+npm ci
+
+npm run lint
+
+npm run test
+
+npm run build
+
+Execute the relevant integration and end-to-end test commands.
+
+Run dependency security audits.
+
+Only report commands that actually executed and show their results.
+
+Preserve the existing release branch fixes.
+
+Do not automatically overwrite the live main branch with untested changes.
+
+The developer will review and push the final version.
+
+## 32. Cloudflare Production Deployment
+
+Prepare everything for deployment using the purchased domain.
+
+Expected configuration:
+
+- Repository: MauryaKandula/Choco-Treats
+- Production branch: main, following approved merge
+- Framework: React/Vite
+- Build command: npm run build
+- Output directory: dist, unless the final architecture requires another documented configuration
+- Node version: compatible supported LTS
+- Canonical domain: chocobyammu.com
+- Secondary domain: www.chocobyammu.com
+
+Prepare the necessary Cloudflare configuration, Functions or Workers, D1 bindings and optional storage configuration.
+
+Document exact steps for:
+
+1. Connecting GitHub.
+2. Creating the hosting project.
+3. Configuring environment variables.
+4. Creating and binding the production database.
+5. Running migrations.
+6. Configuring authentication.
+7. Connecting the purchased domain.
+8. Configuring DNS using the actual domain registrar's available controls.
+9. Activating HTTPS.
+10. Configuring canonical redirects.
+11. Connecting SMS services.
+12. Connecting payment services.
+13. Testing the production environment.
+14. Enabling commercial ordering.
+15. Rolling back if a deployment fails.
+
+Do not invent DNS records without knowing the actual hosting project details.
+
+Do not remove existing unrelated DNS records.
+
+Keep GitHub Pages as a noncommercial preview only.
+
+## 33. Production Environment Configuration
+
+Prepare documented environment settings for:
+
+- Public production URL.
+- Business contact number.
+- Database bindings.
+- Asset storage.
+- SMS provider.
+- Approved SMS templates.
+- Payment gateway.
+- Authentication.
+- Notification processing.
+- Anti-bot protection.
+- Feature flags.
+- Order activation.
+- Maintenance mode.
+
+Use the actual production origin:
+
+https://chocobyammu.com
+
+Use the business contact number:
+
++918121216789
+
+Keep secrets server-side.
+
+Implement independent feature flags for:
+
+- Commercial ordering.
+- Online payments.
+- Live SMS.
+- Automated WhatsApp messaging.
+- Public certificate display.
+- Experimental products.
+
+Ensure an unavailable external service does not break the entire website.
+
+## 34. Cost Control
+
+Keep operating costs appropriate for a small artisan business.
+
+The domain has already been purchased.
+
+Prefer suitable free-tier hosting, backend and database resources within their actual limits.
+
+Document:
+
+- Domain renewal.
+- Hosting.
+- Database usage.
+- Storage.
+- SMS charges.
+- DLT onboarding.
+- Payment gateway fees.
+- WhatsApp API costs.
+- Optional paid services.
+
+Do not activate paid services without approval.
+
+Do not claim that unlimited commercial hosting or automated SMS is permanently free.
+
+## 35. Final Release Modes
+
+Implement three clearly separated modes:
+
+### Development
+
+- Synthetic products where necessary.
+- Test database.
+- Simulated notification adapter.
+- Payment test mode.
+- Development diagnostics.
+
+### Production Preview
+
+- Official domain-compatible configuration.
+- Approved public branding.
+- Functional catalogue.
+- Secure administration.
+- Ordering disabled until approval.
+- No fake customer activity.
+
+### Commercial Production
+
+Activate only after:
+
+- Authentic product information is supplied.
+- Business details are verified.
+- Applicable certificates and licences are verified.
+- Legal policies are approved.
+- Production database works.
+- Secure administration works.
+- Checkout works.
+- Owner notifications are configured.
+- Payment methods are approved.
+- Production tests pass.
+- The business owner approves launch.
+
+The website must never accidentally accept commercial orders before these conditions are satisfied.
+
+## 36. Final Deliverables
+
+Complete the actual source code and provide concise documentation covering:
+
+1. Implemented features.
+2. Final architecture.
+3. GitHub-ready application.
+4. Database migrations.
+5. Administration dashboard.
+6. Automated tests.
+7. Actual test results.
+8. Performance measurements.
+9. Security audit.
+10. Third-party licences.
+11. Legal compliance register.
+12. Certificate integration.
+13. Google Drive asset import.
+14. SMS and DLT onboarding.
+15. Payment configuration.
+16. Cloudflare deployment.
+17. Custom-domain configuration.
+18. Backup and rollback.
+19. Business owner instructions.
+20. Outstanding launch requirements.
+
+Create a final status matrix distinguishing:
+
+- Implemented and tested.
+- Implemented but not tested.
+- Awaiting external credentials.
+- Awaiting business information.
+- Awaiting legal approval.
+- Known limitations.
+
+## FINAL INSTRUCTION
+
+Treat the current project as the foundation of a real business.
+
+The purchased domain chocobyammu.com is the official production destination.
+
+Do not produce another generic redesign.
+
+Refine the existing project into a visually outstanding, fully functional and production-capable luxury chocolate e-commerce platform.
+
+Make every feature work genuinely.
+
+Never simulate success in production.
+
+Do not fabricate legal compliance, certificate authenticity, payment success, SMS delivery, security results or testing outcomes.
+
+Preserve all valuable existing functionality, eliminate unnecessary complexity and optimize the entire application.
+
+Make the future addition of authentic product photographs, names, prices and certificates straightforward.
+
+Complete as much as technically possible now without requiring the future Google Drive assets.
+
+Proceed with implementation immediately, perform the final testing, and leave the application ready for developer review, GitHub push and deployment to chocobyammu.com.

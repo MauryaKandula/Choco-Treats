@@ -1,77 +1,27 @@
-# ChocoTreat — Handcrafted Artisan Chocolates
+# Choco by Ammu — Handcrafted Artisan Chocolates (`chocobyammu.com`)
 
-<div align="center">
-  <img src="public/assets/aistudio/IMG-20261108-WA0050_bc5ac010.jpg" width="160" alt="ChocoTreat Vintage Seal Logo" />
-</div>
+Luxury handcrafted small-batch chocolate boutique by **Amanya** in Visakhapatnam, Andhra Pradesh.
 
-<p align="center">
-  <em>"A Little Luxury in Every Bite"</em>
-</p>
+- **Official Website:** `https://chocobyammu.com`
+- **Business & WhatsApp:** `+91 8121216789` (`https://wa.me/918121216789`)
+- **Email:** `puchakaralaamanya@gmail.com`
 
-<p align="center">
-  <a href="https://mauryakandula.github.io/Choco-Treats/"><img alt="Live Demo" src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-22c55e?style=for-the-badge&logo=github&logoColor=white"></a>
-  &nbsp;
-  <a href="https://github.com/MauryaKandula/Choco-Treats/actions/workflows/deploy.yml"><img alt="Deploy Status" src="https://github.com/MauryaKandula/Choco-Treats/actions/workflows/deploy.yml/badge.svg"></a>
-</p>
+## Key Features
+- **Artisan Catalog & 7-Tier Pricing Matrix:** Individual/Customer and Bulk/Retailer rates (auto-calculated savings at 12+ pieces) across Coffee, Roasted Dry Fruits, Fruit Infusions, Signature Kunafa Pastry, Classic Milk, Bespoke 6-Packs, and Curated 12-Boxes.
+- **Bespoke Gift Message Card Builder:** Live miniature luxury stationery customizer inside the Cart Drawer (4 paper & foil themes, occasion presets, To/From fields, 220-character note) persisted through checkout, WhatsApp messages, Order Tracking, and Admin fulfillment.
+- **Server-Authoritative Checkout & Order Tracking:** Express preview API (`server.ts`) and Cloudflare Pages Functions (`/functions/api/[[path]].ts`) backed by D1 SQL migrations (`/migrations/0001_initial_schema.sql`), with live Order Tracking (`/track`), email status alert opt-in, and privacy-safe Business SMS notifications to `+918121216789`.
+- **Owner Admin Dashboard (`/admin`):** Secure passcode-protected management for orders, enclosed gift notes, catalog stock & pricing, Google Drive CSV/JSON import/export, food safety certifications, customer grievance tickets, SMS logs, and release/feature flags.
+- **Indian Statutory Compliance & Transparency:** Dedicated Certifications & Food Safety page (`/certifications`) with zero fabricated credentials, 9 Indian statutory legal pages (`/legal/*`), and a live Grievance Redressal Desk.
 
-A bespoke, mobile-first web boutique for **ChocoTreat**, a small-batch, home-based artisan chocolate boutique.
+## Local Development & Verification
 
-🌐 **Live URL**: [https://mauryakandula.github.io/Choco-Treats/](https://mauryakandula.github.io/Choco-Treats/)
-
----
-
-## Features & Architecture
-
-- **Brand Identity System**: Original vector SVG Primary Wordmark and Circular Scalloped Vintage Seal, with an instant toggle between `ChocoTreat` and `Choco Treats` in Owner Settings.
-- **Page & Section Motion**: Smooth `motion/react` fade and slide-up transitions across tabs, viewport scroll-reveal sections, shrinking sticky navigation header, and `prefers-reduced-motion` accessibility compliance.
-- **Interactive Flavor & Shop Catalog**: Filter by category (`Classic Milk`, `Coffee & Crunch`, `Roasted Nuts`, `Gift Boxes`, `Chocolate Lab`), search in real time, and sort (`Featured`, `Name A–Z`, `Name Z–A`, `Category`) with image skeleton shimmer states.
-- **Custom Gift Box Builder**: Interactive 6 / 12 / 24-piece box configurator with flavor steppers, wrapper foil selector (`Antique Bronze`, `Emerald Green`, `Regal Purple`, `Silver Foil with Sky Blue Ribbon`), personalized message preview, and event date picker.
-- **WhatsApp-First Ordering Flow**: Persistent `localStorage` inquiry bag, client-side validation, formatted WhatsApp checkout generator, and instant Demo Mode clipboard copy fallback.
-- **Local Delivery Pincode Checker**: Real verification against configurable serviceable pincodes.
-- **Bulk & Café Supply Portal**: Dedicated B2B wholesale inquiry generator for coffee shops, retail stocking, corporate gifting, and return favors.
-- **Owner Boutique Settings**: Discreet footer control to update brand spelling, WhatsApp number, pricing visibility (`Price on Request` vs tentative `₹15` / `₹25 MRP`), and serviceable pincodes.
-
----
-
-## Local Development
-
-### Prerequisites
-- Node.js 18+ and npm
-
-### Run Locally
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Start development server on port 3000
-npm run dev
+npm run dev      # Starts Express API + Vite dev server on http://localhost:3000
+npm run lint     # TypeScript typecheck (tsc --noEmit)
+npm run test     # Vitest unit test suite
+npm run build    # Production Vite bundle in dist/
 ```
 
-### Production Build & Type Check
-```bash
-# Type check with TypeScript
-npm run lint
-
-# Build production bundle into dist/
-npm run build
-
-# Preview production build
-npm run preview
-```
-
----
-
-## Deployments
-
-### 1. GitHub Pages (Automated via Actions)
-This repository is configured with GitHub Actions (`.github/workflows/deploy.yml`). Pushing to `main` automatically triggers a build and publishes to:
-👉 **[https://mauryakandula.github.io/Choco-Treats/](https://mauryakandula.github.io/Choco-Treats/)**
-
-### 2. Google AI Studio / Cloud Run
-1. Verify compilation passes cleanly (`npm run build`).
-2. Click the **Share** or **Deploy** button in Google AI Studio to deploy directly to Google Cloud Run.
-
-
-## Copyright & third-party content
-
-© 2026 Kandula Paul Saketh Maurya for the original project code and documentation. Brand identifiers, product photography, fonts, libraries, and other third-party materials remain subject to their respective owners' terms. This repository does not include a separate project-wide reuse license.
+## Production Deployment & Compliance
+See [`docs/PRODUCTION_DEPLOYMENT_AND_COMPLIANCE.md`](./docs/PRODUCTION_DEPLOYMENT_AND_COMPLIANCE.md) for the full Cloudflare Pages + D1 deployment guide, `chocobyammu.com` DNS setup, MSG91/TRAI DLT SMS onboarding, Razorpay activation checklist, and Indian Regulatory Compliance Register.

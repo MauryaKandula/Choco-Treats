@@ -2,7 +2,7 @@ import React from 'react';
 
 interface LogoProps {
   variant?: 'wordmark' | 'seal' | 'compact' | 'badge';
-  brandName?: 'ChocoTreat' | 'Choco Treats';
+  brandName?: string;
   theme?: 'light' | 'dark' | 'cream';
   className?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -11,7 +11,7 @@ interface LogoProps {
 
 export const BrandLogo: React.FC<LogoProps> = ({
   variant = 'wordmark',
-  brandName = 'ChocoTreat',
+  brandName = 'Choco by Ammu',
   theme = 'cream',
   className = '',
   size = 'md',

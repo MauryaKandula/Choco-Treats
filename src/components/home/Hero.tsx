@@ -1,22 +1,48 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { useApp } from '../../context/AppContext.tsx';
 import { BrandLogo } from '../brand/Logo.tsx';
-import { Sparkles, ArrowRight, Gift, Mail } from 'lucide-react';
+import { Sparkles, ArrowRight, Gift, Mail, CheckCircle2 } from 'lucide-react';
 import { PRODUCT_IMAGES } from '../../data/chocolates.ts';
 
 export const Hero: React.FC = () => {
-  const { setActiveTab, businessConfig } = useApp();
+  const { setActiveTab, businessConfig, pricingTier, setPricingTier } = useApp();
+
+  const quickTiers = [
+    { name: 'Coffee & Milk', single: '₹15', bulk: '₹12' },
+    { name: 'Badam, Pista, Cashew', single: '₹20', bulk: '₹15' },
+    { name: 'Raspberry & Blueberry', single: '₹25', bulk: '₹20' },
+    { name: 'Signature Kunafa', single: '₹30', bulk: '₹25' },
+    { name: '6-Pack / 12-Box', single: '₹100 / ₹240', bulk: '₹80 / ₹180' },
+  ];
 
   return (
-    <section className="relative overflow-hidden pt-6 pb-14 sm:pt-10 sm:pb-20 border-b border-[#D7BD96]/30">
+    <section className="relative overflow-hidden pt-6 pb-14 sm:pt-10 sm:pb-20 border-b border-[#D7BD96]/35">
       {/* Blended soft radial colour smudges so background feels creamy and organic */}
-      <div className="smudge-blob-caramel absolute -top-16 left-8 w-80 h-80 sm:w-[440px] sm:h-[440px] rounded-full" aria-hidden="true" />
-      <div className="smudge-blob-rose absolute top-20 right-4 w-72 h-72 sm:w-[400px] sm:h-[400px] rounded-full" aria-hidden="true" />
-      <div className="smudge-blob-cocoa absolute -bottom-20 left-1/3 w-96 h-96 rounded-full" aria-hidden="true" />
+      <div
+        className="smudge-blob-caramel absolute -top-16 left-8 w-80 h-80 sm:w-[440px] sm:h-[440px] rounded-full"
+        aria-hidden="true"
+      />
+      <div
+        className="smudge-blob-rose absolute top-20 right-4 w-72 h-72 sm:w-[400px] sm:h-[400px] rounded-full"
+        aria-hidden="true"
+      />
+      <div
+        className="smudge-blob-cocoa absolute -bottom-20 left-1/3 w-96 h-96 rounded-full"
+        aria-hidden="true"
+      />
 
       {/* Background chocolate swirl lines (subtle SVG) */}
-      <div className="absolute inset-0 pointer-events-none opacity-15 overflow-hidden" aria-hidden="true">
-        <svg className="w-full h-full" viewBox="0 0 1200 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <div
+        className="absolute inset-0 pointer-events-none opacity-15 overflow-hidden"
+        aria-hidden="true"
+      >
+        <svg
+          className="w-full h-full"
+          viewBox="0 0 1200 800"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
           <path
             d="M-100 200C200 150 400 450 700 350C1000 250 1100 500 1300 400"
             stroke="#885137"
@@ -34,14 +60,19 @@ export const Hero: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-14 items-center">
           {/* Left Column: Brand Typography & Calls to Action */}
-          <div className="lg:col-span-7 flex flex-col items-start text-left">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-7 flex flex-col items-start text-left"
+          >
             {/* Quiet Unboxed Metadata Kicker */}
             <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs uppercase tracking-widest text-[#7D4C35] font-semibold mb-3 sm:mb-4 flex-wrap">
               <span>Handcrafted by {businessConfig.ownerName}</span>
               <span aria-hidden="true">·</span>
-              <span>₹25 Customer / ₹15 Bulk</span>
+              <span>From ₹15 Single / ₹12 Bulk</span>
               <span aria-hidden="true">·</span>
-              <span>Custom Moulds & Recipes</span>
+              <span>Kunafa, Berry & Dry Fruit Tiers</span>
             </div>
 
             {/* Main Brand Title & Tagline in Cormorant Garamond */}
@@ -49,95 +80,167 @@ export const Hero: React.FC = () => {
               {businessConfig.brandName}
             </h1>
 
-            <p className="text-xl sm:text-2xl lg:text-3xl italic font-serif-luxury text-[#7D4C35] tracking-wide mb-4 sm:mb-6">
+            <p className="text-xl sm:text-2xl lg:text-3xl italic font-serif-luxury text-[#7D4C35] tracking-wide mb-4 sm:mb-5">
               "{businessConfig.tagline}"
             </p>
 
-            <p className="text-sm sm:text-lg text-[#4A2C1E]/80 leading-relaxed max-w-xl mb-6 sm:mb-8">
-              Little moments deserve something delicious. Discover thoughtfully handmade Milk, Coffee,
-              Coffee Crunch, Badam, Pista, Cashew, and Kunafa trial chocolates—plus custom general recipes
-              and one-time-use specialty moulds wrapped for every occasion.
+            <p className="text-sm sm:text-lg text-[#4A2C1E]/85 leading-relaxed max-w-xl mb-6">
+              Little moments deserve something delicious. Discover thoughtfully handmade{' '}
+              <strong className="text-[#362016]">Milk & Coffee (₹15)</strong>,{' '}
+              <strong className="text-[#362016]">Roasted Dry Fruits (₹20)</strong>,{' '}
+              <strong className="text-[#362016]">Raspberry & Blueberry Infusions (₹25)</strong>, and{' '}
+              <strong className="text-[#362016]">Signature Kunafa Pastry Chocolates (₹30)</strong>—with
+              instant Bulk savings on 12+ pieces.
             </p>
 
+            {/* Interactive Single vs Bulk Rate Preview Pill */}
+            <div className="w-full max-w-xl mb-7 p-3.5 soft-surface-card rounded-2xl border border-[#D7BD96]/50">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-[#D7BD96]/35">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#7D4C35] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C99C76]" />
+                  <span>Live Boutique Rate Card</span>
+                </span>
+                <div className="inline-flex items-center gap-1 bg-[#EAD8C3]/60 p-0.5 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setPricingTier('customer')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                      pricingTier === 'customer'
+                        ? 'bg-[#4A2C1E] text-[#FAF1E6] shadow-2xs'
+                        : 'text-[#4A2C1E] hover:text-[#7D4C35]'
+                    }`}
+                  >
+                    Single Rate
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPricingTier('bulk')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                      pricingTier === 'bulk'
+                        ? 'bg-emerald-800 text-[#FAF1E6] shadow-2xs'
+                        : 'text-[#4A2C1E] hover:text-[#7D4C35]'
+                    }`}
+                  >
+                    Bulk Rate (12+ pcs)
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-left">
+                {quickTiers.map((t) => (
+                  <button
+                    key={t.name}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('shop');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="p-2 rounded-xl bg-[#FFFDF9]/85 hover:bg-white border border-[#D7BD96]/35 transition-all text-left cursor-pointer group"
+                  >
+                    <span className="block text-[10px] text-[#7D4C35] truncate group-hover:text-[#362016]">
+                      {t.name}
+                    </span>
+                    <span className="block text-xs sm:text-sm font-bold font-mono text-[#362016] mt-0.5">
+                      {pricingTier === 'bulk' ? t.bulk : t.single}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Action Buttons with comfortable >=48px touch targets */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-              <button
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto flex-wrap">
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={() => {
                   setActiveTab('shop');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] bg-[#4A2C1E] hover:bg-[#7D4C35] text-[#FAF1E6] rounded-xl font-medium text-xs sm:text-sm tracking-wide transition-all shadow-sm cursor-pointer whitespace-nowrap touch-press"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] bg-[#4A2C1E] hover:bg-[#7D4C35] text-[#FAF1E6] rounded-xl font-semibold text-xs sm:text-sm tracking-wide transition-all shadow-sm cursor-pointer whitespace-nowrap"
               >
-                <span>Explore Chocolates</span>
+                <span>Order Chocolates Now</span>
                 <ArrowRight className="w-4 h-4 text-[#D7BD96]" />
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={() => {
                   setActiveTab('customize');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] soft-surface-card hover:bg-[#FFFDF9] text-[#4A2C1E] rounded-xl font-medium text-xs sm:text-sm tracking-wide transition-all cursor-pointer whitespace-nowrap touch-press"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] soft-surface-card hover:bg-[#FFFDF9] text-[#4A2C1E] rounded-xl font-semibold text-xs sm:text-sm tracking-wide transition-all cursor-pointer whitespace-nowrap"
               >
                 <Gift className="w-4 h-4 text-[#7D4C35]" />
-                <span>Create Your Box</span>
-              </button>
-            </div>
+                <span>Build Custom Gift Box</span>
+              </motion.button>
 
-            {/* Pricing & Service Highlights */}
-            <div className="mt-8 sm:mt-10 pt-5 sm:pt-6 border-t border-[#D7BD96]/35 grid grid-cols-3 gap-2 sm:gap-4 w-full max-w-lg text-center sm:text-left">
-              <div>
-                <span className="block text-lg sm:text-xl font-bold font-serif-luxury text-[#362016]">₹25 / pc</span>
-                <span className="text-[10px] sm:text-xs text-[#7D4C35] leading-tight block">Customer Orders</span>
-              </div>
-              <div>
-                <span className="block text-lg sm:text-xl font-bold font-serif-luxury text-[#362016]">₹15 / pc</span>
-                <span className="text-[10px] sm:text-xs text-[#7D4C35] leading-tight block">Bulk & Retailer Rate</span>
-              </div>
-              <div>
-                <span className="block text-lg sm:text-xl font-bold font-serif-luxury text-[#362016]">Bespoke</span>
-                <span className="text-[10px] sm:text-xs text-[#7D4C35] leading-tight block">Custom Moulds & Foils</span>
-              </div>
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={() => {
+                  setActiveTab('track');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3.5 min-h-[48px] bg-[#EAD8C3]/65 hover:bg-[#EAD8C3] text-[#362016] border border-[#D7BD96]/60 rounded-xl font-semibold text-xs sm:text-sm tracking-wide transition-all cursor-pointer whitespace-nowrap"
+              >
+                <span>Track Order</span>
+              </motion.button>
             </div>
 
             {/* Direct Owner Contact Strip */}
-            <div className="mt-4 flex items-center gap-2 text-xs text-[#7D4C35]">
-              <Mail className="w-3.5 h-3.5 text-[#C99C76] shrink-0" />
-              <span>Direct Service Desk ({businessConfig.ownerName}):</span>
-              <a
-                href={`mailto:${businessConfig.ownerEmail}`}
-                className="font-medium text-[#4A2C1E] hover:underline"
-              >
-                {businessConfig.ownerEmail}
-              </a>
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#7D4C35]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#362016]">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                Fresh Small-Batch Tempering
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-[#C99C76] shrink-0" />
+                <span>Direct Maker Desk ({businessConfig.ownerName}):</span>
+                <a
+                  href={`mailto:${businessConfig.ownerEmail}`}
+                  className="font-semibold text-[#4A2C1E] hover:underline"
+                >
+                  {businessConfig.ownerEmail}
+                </a>
+              </span>
             </div>
-          </div>
+          </motion.div>
 
           {/* Right Column: Visual Composition with Hero Photography & Brand Seal */}
-          <div className="lg:col-span-5 relative mt-4 lg:mt-0">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
+            className="lg:col-span-5 relative mt-4 lg:mt-0"
+          >
             <div className="relative mx-auto max-w-md lg:max-w-none">
               <div className="absolute -inset-4 rounded-3xl bg-gradient-to-tr from-[#C99C76]/25 via-[#D8BBB1]/25 to-transparent blur-xl pointer-events-none" />
 
-              {/* Main Photo Card */}
-              <div className="relative rounded-2xl overflow-hidden soft-surface-card group">
+              {/* Main Photo Card with explicit aspect ratio to prevent layout shift */}
+              <div className="relative rounded-2xl overflow-hidden soft-surface-card group aspect-[4/3] sm:aspect-[16/11]">
                 <img
                   src={PRODUCT_IMAGES.hero}
-                  alt="Artisanal chocolate bars and handmade cocoa squares"
-                  width={700}
-                  height={480}
-                  className="w-full h-[300px] sm:h-[430px] object-cover transition-transform duration-700 group-hover:scale-102"
+                  alt="Authentic handcrafted Choco by Ammu fluted dry fruits chocolates with whole almonds, cashews, and raisins"
+                  width={1200}
+                  height={900}
+                  decoding="async"
+                  className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-103"
                   loading="eager"
-                  referrerPolicy="no-referrer"
                 />
 
-                <div className="absolute inset-0 bg-gradient-to-t from-[#362016]/65 via-transparent to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#362016]/75 via-[#362016]/15 to-transparent pointer-events-none" />
 
                 <div className="absolute bottom-4 left-4 right-4 text-[#FAF1E6]">
                   <p className="text-[10px] sm:text-xs tracking-widest uppercase font-semibold text-[#D7BD96]">
                     Freshly Tempered by {businessConfig.ownerName}
                   </p>
-                  <p className="font-serif-luxury text-base sm:text-lg font-semibold">
-                    Coffee, Crunch, Badam, Pista, Cashew & Milk
+                  <p className="font-serif-luxury text-base sm:text-xl font-bold">
+                    Coffee · Dry Fruits · Berry Infusions · Signature Kunafa
                   </p>
                 </div>
               </div>
@@ -148,12 +251,12 @@ export const Hero: React.FC = () => {
               </div>
 
               {/* Small floating craft badge */}
-              <div className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 soft-surface-card px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[#4A2C1E]">
+              <div className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 soft-surface-card px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-[#362016]">
                 <Sparkles className="w-3.5 h-3.5 text-[#C99C76]" />
-                <span>Small Batch Service</span>
+                <span>Auto Bulk Savings on 12+ Pcs</span>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </section>

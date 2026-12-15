@@ -17,8 +17,10 @@ export const CustomBoxBuilder: React.FC = () => {
   const [desiredDate, setDesiredDate] = useState('');
   const [specialInstructions, setSpecialInstructions] = useState('');
 
-  // Flavors available for custom box (excluding lab trial flavors & pre-made gift packs)
-  const coreFlavors = products.filter((p) => !p.isExperimental && p.category !== 'gifts');
+  // Flavors available for custom box (only owner-approved, price-confirmed non-gift flavors)
+  const coreFlavors = products.filter(
+    (p) => !p.isExperimental && p.category !== 'gifts' && p.priceConfirmed && p.customerPrice > 0
+  );
 
   // Track flavor counts
   const [flavorCounts, setFlavorCounts] = useState<{ [id: string]: number }>(() => {
@@ -48,8 +50,8 @@ export const CustomBoxBuilder: React.FC = () => {
     WRAPPER_OPTIONS.find((w) => w.name === wrapperStyle) || WRAPPER_OPTIONS[0];
 
   const effectiveOccasion = occasion === 'Other' ? customOccasion || 'Special Celebration' : occasion;
-  const customerBoxTotal = boxSize * (businessConfig.customerPiecePrice || 25);
-  const bulkBoxTotal = boxSize * (businessConfig.bulkPiecePrice || 15);
+  const customerBoxTotal = boxSize === 6 ? 100 : boxSize === 12 ? 240 : 460;
+  const bulkBoxTotal = boxSize === 6 ? 80 : boxSize === 12 ? 180 : 350;
 
   const handleAddToOrder = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,14 +81,14 @@ export const CustomBoxBuilder: React.FC = () => {
           <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-[#7D4C35] font-semibold mb-2">
             <span>Custom Confectionery Studio</span>
             <span aria-hidden="true">·</span>
-            <span>Moulds, Recipes & Gift Boxes</span>
+            <span>6-Pc Pack (₹100/₹80) · 12-Pc Box (₹240/₹180)</span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-bold font-serif-luxury text-[#362016] tracking-tight">
             Create Your Custom Box & Recipe
           </h1>
           <p className="mt-3 text-sm sm:text-base text-[#4A2C1E]/80 leading-relaxed">
             Curate an artisanal gift box with {businessConfig.ownerName}. Choose your box size, mix
-            Coffee, Coffee Crunch, Badam, Pista, Cashew, and Milk Chocolate flavors, select{' '}
+            Coffee, Dry Fruits, Berry Infusions, Kunafa, and Classic Milk flavors, select{' '}
             <strong>one-time-use specialty moulds</strong> or a <strong>custom general recipe</strong>,
             and personalize your gift card.
           </p>
@@ -132,7 +134,11 @@ export const CustomBoxBuilder: React.FC = () => {
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                {[6, 12, 24].map((size) => (
+                {[
+                  { size: 6, cust: 100, bulk: 80 },
+                  { size: 12, cust: 240, bulk: 180 },
+                  { size: 24, cust: 460, bulk: 350 },
+                ].map(({ size, cust, bulk }) => (
                   <button
                     key={size}
                     type="button"
@@ -153,7 +159,7 @@ export const CustomBoxBuilder: React.FC = () => {
                   >
                     <span className="block font-serif-luxury text-xl sm:text-2xl font-bold">{size} Pcs</span>
                     <span className="block text-[11px] font-mono text-[#7D4C35] mt-0.5">
-                      ₹{size * 25} (₹{size * 15} Bulk)
+                      ₹{cust} (₹{bulk} Bulk)
                     </span>
                   </button>
                 ))}
@@ -392,8 +398,8 @@ export const CustomBoxBuilder: React.FC = () => {
 
                   {/* Center Emblem with Tagline */}
                   <div className="relative z-10 bg-[#FAF1E6] px-3 py-1.5 rounded-sm shadow-md border border-[#C99C76] max-w-[170px]">
-                    <span className="block text-[9px] font-sans font-bold tracking-widest text-[#7D4C35] uppercase">
-                      ChocoTreat
+                    <span className="block text-[9px] font-sans font-bold tracking-widest text-[#593829] uppercase">
+                      Choco by Ammu
                     </span>
                     <span className="block text-xs font-serif-luxury font-bold text-[#362016] truncate">
                       "{customText || 'Handmade Treats'}"

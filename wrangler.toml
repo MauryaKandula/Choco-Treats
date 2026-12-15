@@ -1,0 +1,24 @@
+name = "choco-by-ammu"
+compatibility_date = "2026-01-15"
+pages_build_output_dir = "dist"
+
+[vars]
+APP_URL = "https://chocobyammu.com"
+BUSINESS_ORDER_PHONE = "+918121216789"
+BUSINESS_WHATSAPP_NUMBER = "918121216789"
+BUSINESS_OWNER_EMAIL = "puchakaralaamanya@gmail.com"
+RELEASE_MODE = "production_preview"
+ENABLE_COMMERCIAL_ORDERING = "false"
+ENABLE_ONLINE_PAYMENTS = "false"
+ENABLE_LIVE_SMS = "false"
+ENABLE_AUTOMATED_WHATSAPP = "false"
+ENABLE_PUBLIC_CERTIFICATES = "true"
+ENABLE_EXPERIMENTAL_PRODUCTS = "true"
+
+# Uncomment and attach your actual D1 database ID after running:
+# npx wrangler d1 create choco-by-ammu-db
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "choco-by-ammu-db"
+# database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"
+# migrations_dir = "migrations"

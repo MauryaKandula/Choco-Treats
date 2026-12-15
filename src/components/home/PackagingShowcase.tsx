@@ -96,8 +96,8 @@ export const PackagingShowcase: React.FC = () => {
                         }}
                       >
                         <div className="text-center px-2 py-1 bg-black/25 backdrop-blur-xs rounded-sm">
-                          <span className="text-[9px] tracking-widest uppercase font-bold text-[#FAF1E6] block">
-                            ChocoTreat
+                          <span className="text-[9px] tracking-widest uppercase font-bold text-[#FAF5EC] block">
+                            Choco by Ammu
                           </span>
                           <span className="text-[11px] font-serif-luxury text-[#FAF1E6] font-semibold truncate block max-w-[100px]">
                             {previewName}
@@ -192,16 +192,37 @@ export const PackagingShowcase: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Column: Packaging Offerings & Photography */}
+          {/* Right Column: Authentic Packaging Offerings & Photography */}
           <div className="lg:col-span-6 space-y-6">
-            <div className="rounded-2xl overflow-hidden border border-[#E9D5BD] bg-[#FAF1E6] shadow-xs">
-              <img
-                src={PRODUCT_IMAGES.giftBox}
-                alt="Luxury handcrafted chocolate gift box packaging with ribbon"
-                className="w-full h-52 sm:h-64 object-cover"
-                loading="lazy"
-                referrerPolicy="no-referrer"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="rounded-2xl overflow-hidden border border-[#E9D5BD] bg-[#FAF1E6] shadow-xs aspect-[4/3] relative group">
+                <img
+                  src={PRODUCT_IMAGES.coffeeChocolates}
+                  alt="Authentic Choco by Ammu handcrafted chocolates wrapped in crimson metallic twist foils"
+                  width={1200}
+                  height={900}
+                  decoding="async"
+                  className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-103"
+                  loading="lazy"
+                />
+                <span className="absolute bottom-2.5 left-2.5 bg-[#21130F]/85 text-[#FAF5EC] text-[10px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-md backdrop-blur-xs">
+                  Metallic Foil Wraps
+                </span>
+              </div>
+              <div className="rounded-2xl overflow-hidden border border-[#E9D5BD] bg-[#FAF1E6] shadow-xs aspect-[4/3] relative group">
+                <img
+                  src={PRODUCT_IMAGES.coffeeChocolatePacking}
+                  alt="Authentic Choco by Ammu moulded coffee chocolates presented in black tray with pleated paper liners"
+                  width={960}
+                  height={1200}
+                  decoding="async"
+                  className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-103"
+                  loading="lazy"
+                />
+                <span className="absolute bottom-2.5 left-2.5 bg-[#21130F]/85 text-[#FAF5EC] text-[10px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-md backdrop-blur-xs">
+                  Moulded Tray Packing
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

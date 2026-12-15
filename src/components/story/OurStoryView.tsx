@@ -41,18 +41,17 @@ export const OurStoryView: React.FC = () => {
             <p>
               In our home-kitchen studio, every batch is prepared by hand. Rather than using industrial
               conveyor tempering, we melt and temper pure cocoa butter and rich cacao in small, carefully
-              managed pans. Our core lineup celebrates timeless textures: <strong>Coffee</strong>,{' '}
-              <strong>Coffee Crunch</strong>, <strong>Badam (Almond)</strong>, <strong>Pista (Pistachio)</strong>,{' '}
-              <strong>Cashew</strong>, and velvety <strong>Milk Chocolate</strong>, alongside experimental{' '}
-              <strong>Blueberry and Raspberry Kunafa trials</strong>.
+              managed pans. Our lineup celebrates distinct tiers: <strong>Milk & Coffee (₹15 / ₹12 Bulk)</strong>,{' '}
+              <strong>Badam, Pista & Cashew (₹20 / ₹15 Bulk)</strong>,{' '}
+              <strong>Raspberry & Blueberry Infusions (₹25 / ₹20 Bulk)</strong>, and{' '}
+              <strong>Signature Kunafa Pastry Chocolates (₹30 / ₹25 Bulk)</strong>.
             </p>
 
             <p>
-              As a full-service bespoke confectionery studio, we also offer{' '}
-              <strong>custom general recipes</strong> tailored to your taste preferences and{' '}
-              <strong>one-time-use specialty moulds</strong> for events, return favors, and retail partners—at
-              a transparent <strong>₹25 per piece for customer orders</strong> and{' '}
-              <strong>₹15 per piece for bulk or retailer orders</strong>.
+              As a full-service bespoke confectionery studio, we also craft{' '}
+              <strong>custom general recipes</strong> tailored to your taste preferences,{' '}
+              <strong>one-time-use specialty moulds (6-Pc Pack ₹100 / ₹80 Bulk)</strong>, and{' '}
+              <strong>12-Piece Celebration Gift Boxes (₹240 / ₹180 Bulk)</strong> for events, return favors, and retail partners.
             </p>
 
             <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -124,7 +123,7 @@ export const OurStoryView: React.FC = () => {
               <div className="w-full h-56 sm:h-64 rounded-xl overflow-hidden bg-[#FAF1E6] border border-[#D7BD96]/40 flex items-center justify-center p-2 mb-4">
                 <img
                   src={PRODUCT_IMAGES.logoWordmarkRef}
-                  alt="Original ChocoTreat primary wordmark concept"
+                  alt="Original Choco by Ammu primary wordmark concept"
                   width={500}
                   height={350}
                   loading="lazy"
@@ -146,7 +145,7 @@ export const OurStoryView: React.FC = () => {
               <div className="w-full h-56 sm:h-64 rounded-xl overflow-hidden bg-[#FAF1E6] border border-[#D7BD96]/40 flex items-center justify-center p-2 mb-4">
                 <img
                   src={PRODUCT_IMAGES.logoSealRef}
-                  alt="Original Choco Treats circular scalloped badge concept"
+                  alt="Original Choco by Ammu circular scalloped badge concept"
                   width={450}
                   height={450}
                   loading="lazy"

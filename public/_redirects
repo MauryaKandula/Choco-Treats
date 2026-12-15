@@ -1,0 +1,3 @@
+https://www.chocobyammu.com/* https://chocobyammu.com/:splat 301!
+/api/* /api/:splat 200
+/* /index.html 200
