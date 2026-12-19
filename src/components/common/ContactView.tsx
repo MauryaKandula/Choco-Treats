@@ -5,6 +5,7 @@ import { Phone, Mail, MapPin, Clock, MessageCircle, ShieldCheck } from 'lucide-r
 
 export const ContactView: React.FC = () => {
   const { businessConfig, openLegalPolicy } = useApp();
+  const showEmail = Boolean(businessConfig.emailConfirmed && businessConfig.ownerEmail);
 
   return (
     <div className="py-12 sm:py-16 space-y-12">
@@ -17,18 +18,26 @@ export const ContactView: React.FC = () => {
             Contact & Customer Care
           </h1>
           <p className="text-sm sm:text-base text-[#382018]/80 max-w-2xl">
-            Speak directly with {businessConfig.ownerName} for custom gift boxes, bespoke gift message
-            cards, wedding/corporate bulk quotes, or Visakhapatnam delivery coordination.
+            Speak directly with {businessConfig.ownerName} for handcrafted chocolate packs, custom
+            gift boxes, bespoke gift message cards, bulk event quotes, or Visakhapatnam delivery
+            coordination.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div
+          className={`grid grid-cols-1 md:grid-cols-2 ${
+            showEmail ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          } gap-4`}
+        >
           <div className="soft-surface-card rounded-2xl p-5 space-y-2">
             <Phone className="w-5 h-5 text-[#593829]" />
             <h2 className="font-serif-luxury font-bold text-lg text-[#21130F]">Order Desk</h2>
-            <p className="text-xs font-mono font-semibold text-[#382018]">
+            <a
+              href={`tel:${businessConfig.businessPhone.replace(/\s+/g, '')}`}
+              className="text-xs font-mono font-semibold text-[#382018] hover:underline block"
+            >
               {businessConfig.businessPhone}
-            </p>
+            </a>
             <a
               href={businessConfig.whatsappUrl}
               target="_blank"
@@ -40,23 +49,25 @@ export const ContactView: React.FC = () => {
             </a>
           </div>
 
-          <div className="soft-surface-card rounded-2xl p-5 space-y-2">
-            <Mail className="w-5 h-5 text-[#593829]" />
-            <h2 className="font-serif-luxury font-bold text-lg text-[#21130F]">Email</h2>
-            <a
-              href={`mailto:${businessConfig.ownerEmail}`}
-              className="text-xs font-semibold text-[#382018] hover:underline break-all block"
-            >
-              {businessConfig.ownerEmail}
-            </a>
-            <p className="text-[11px] text-[#593829]">For bulk quotes & corporate invoices</p>
-          </div>
+          {showEmail && (
+            <div className="soft-surface-card rounded-2xl p-5 space-y-2">
+              <Mail className="w-5 h-5 text-[#593829]" />
+              <h2 className="font-serif-luxury font-bold text-lg text-[#21130F]">Email</h2>
+              <a
+                href={`mailto:${businessConfig.ownerEmail}`}
+                className="text-xs font-semibold text-[#382018] hover:underline break-all block"
+              >
+                {businessConfig.ownerEmail}
+              </a>
+              <p className="text-[11px] text-[#593829]">For bulk quotes & invoices</p>
+            </div>
+          )}
 
           <div className="soft-surface-card rounded-2xl p-5 space-y-2">
             <MapPin className="w-5 h-5 text-[#593829]" />
             <h2 className="font-serif-luxury font-bold text-lg text-[#21130F]">Service Region</h2>
             <p className="text-xs font-semibold text-[#382018]">{businessConfig.serviceableCity}</p>
-            <p className="text-[11px] text-[#593829]">Cool-pouch local delivery & studio pickup</p>
+            <p className="text-[11px] text-[#593829]">Local delivery & studio self-pickup</p>
           </div>
 
           <div className="soft-surface-card rounded-2xl p-5 space-y-2">

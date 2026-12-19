@@ -9,47 +9,44 @@ export const HomeFAQ: React.FC = () => {
 
   const faqs = [
     {
-      q: 'What is the complete Single vs. Bulk / Retailer pricing matrix?',
-      a: 'Coffee & Classic Milk Chocolates are ₹15 single (₹12 bulk). Roasted Dry Fruits (Badam, Pista, Cashew) are ₹20 single (₹15 bulk). Fruit Infusions (Raspberry, Blueberry) are ₹25 single (₹20 bulk). Signature Kunafa Chocolates (Classic, Blueberry, Raspberry) are ₹30 single (₹25 bulk). Bespoke 6-Piece Packs are ₹100 (₹80 bulk), and Curated 12-Piece Celebration Gift Boxes are ₹240 (₹180 bulk).',
+      q: 'What are the verified pack prices across your collection?',
+      a: 'All prices are per specified pack: Berry White Chocolate (Pack of 3) ₹100 regular / ₹80 bulk; Berry Dark Chocolate (Pack of 3) ₹100 regular / ₹80 bulk; Dry Fruit Chocolate (Pack of 4) ₹60 regular / ₹50 bulk; White Chocolate Strips (Pack of 6) ₹120 regular / ₹100 bulk; Plain Chocolate Lollipop (Pack of 5) ₹100 regular / ₹80 bulk; Coffee Chocolate Package (Pack of 10) ₹150 regular (bulk on enquiry); and Coffee Chocolate / Coffee Crunch (Pack of 50) ₹700 regular / ₹600 bulk (enquire to confirm mix).',
     },
     {
-      q: 'How do I unlock Bulk / Retailer pricing?',
-      a: 'When you add 12 or more pieces to your bag, our Smart Cart automatically switches to the Bulk Rate and calculates your exact rupee savings! You can also toggle between Individual and Bulk rates with one click at any time.',
+      q: 'How does bulk pack pricing work?',
+      a: businessConfig.bulkMinPacks
+        ? `Bulk pack pricing applies automatically when you order ${businessConfig.bulkMinPacks} or more eligible packs. You can also submit an event or retailer enquiry on our Bulk Orders page.`
+        : 'Bulk pack rates are available for events, cafés, return gifts, and retail stockists. Minimum pack thresholds are confirmed directly with the studio via our Bulk Orders page or WhatsApp (+91 8121216789).',
     },
     {
-      q: 'Can I request custom one-time-use moulds or a custom general recipe?',
-      a: `Yes! ${businessConfig.ownerName} offers both custom general recipe adjustments (tailoring sweetness, roast intensity, or nut ratios) and one-time-use specialty moulds for events, celebrations, and return favors. Choose our Bespoke 6-Pack (₹100 single / ₹80 bulk) or build a Custom Gift Box.`,
+      q: 'How do local delivery and studio pickup work in Visakhapatnam?',
+      a: 'Because small-batch handcrafted chocolate is heat-sensitive, we prioritize local delivery within Visakhapatnam and complimentary studio self-pickup. Delivery fees and exact dispatch windows are confirmed transparently before your batch is prepared.',
     },
     {
       q: 'How should handcrafted chocolates be stored?',
-      a: 'Keep your chocolates in a cool, dry place away from direct sunlight, ideally between 16°C and 20°C. In warm weather, store them in an airtight container in the lower compartment of your refrigerator and let them rest at room temperature for 10 minutes before enjoying.',
+      a: 'Keep your chocolates in a cool, dry place away from direct sunlight and strong odours. In warm weather, store them in an airtight container in the refrigerator and let them rest sealed at room temperature for 10 minutes before unwrapping.',
     },
     {
-      q: 'How do I place an order via WhatsApp or Email?',
-      a: `Tap the + button on any chocolate card to build your bag, then click "View Order / WhatsApp" on the sticky bottom bar. Fill in your name, phone, and locality to launch a formatted WhatsApp order or email ${businessConfig.ownerEmail} in one tap.`,
+      q: 'How do I place or track an order?',
+      a: `Add your preferred packs to your bag, optionally attach a personalized gift card note, and either place an order directly when live checkout is active or send your prepared order via WhatsApp (${businessConfig.businessPhone}). You can track confirmed orders on the Track Order page using your Order Reference and the last 4 digits of your phone number.`,
     },
   ];
 
   return (
-    <section className="relative py-14 sm:py-20 border-b border-[#D7BD96]/30 overflow-hidden">
-      <div
-        className="smudge-blob-rose absolute top-12 right-8 w-80 h-80 rounded-full"
-        aria-hidden="true"
-      />
-
+    <section className="relative py-14 sm:py-20 border-b border-[#C4A477]/30 overflow-hidden">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
           <div className="flex items-center justify-center gap-2 text-xs uppercase tracking-widest text-[#7D4C35] font-semibold mb-2">
             <span>Customer & Bulk Guidance</span>
             <span aria-hidden="true">·</span>
-            <span>7-Tier Pricing, Moulds & Care</span>
+            <span>Pack Pricing & Care</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-bold font-serif-luxury text-[#362016] tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-bold font-serif-luxury text-[#21130F] tracking-tight">
             Frequently Asked Questions
           </h2>
-          <p className="mt-2 text-sm text-[#4A2C1E]/80">
-            Everything you need to know about our tiered pricing matrix, automatic bulk savings,
-            custom moulds, and fresh local delivery.
+          <p className="mt-2 text-sm text-[#382018]/80">
+            Clear answers on verified pack pricing, bulk enquiries, gifting, and local Visakhapatnam
+            delivery.
           </p>
         </div>
 
@@ -67,13 +64,13 @@ export const HomeFAQ: React.FC = () => {
                   className="w-full min-h-[56px] p-4 sm:p-5 text-left flex items-center justify-between gap-4 cursor-pointer focus:outline-hidden touch-press"
                   aria-expanded={isOpen}
                 >
-                  <span className="font-serif-luxury font-bold text-base sm:text-lg text-[#362016] leading-snug">
+                  <span className="font-serif-luxury font-bold text-base sm:text-lg text-[#21130F] leading-snug">
                     {faq.q}
                   </span>
-                  <div className="w-8 h-8 rounded-full bg-[#F8EFE4] flex items-center justify-center text-[#7D4C35] shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#FAF5EC] flex items-center justify-center text-[#593829] shrink-0">
                     <ChevronDown
                       className={`w-4 h-4 transition-transform duration-250 ${
-                        isOpen ? 'rotate-180 text-[#362016]' : ''
+                        isOpen ? 'rotate-180 text-[#21130F]' : ''
                       }`}
                     />
                   </div>
@@ -87,7 +84,7 @@ export const HomeFAQ: React.FC = () => {
                       transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="px-4 sm:px-5 pb-5 pt-2 text-xs sm:text-sm text-[#4A2C1E]/85 leading-relaxed border-t border-[#D7BD96]/35">
+                      <div className="px-4 sm:px-5 pb-5 pt-2 text-xs sm:text-sm text-[#382018]/85 leading-relaxed border-t border-[#C4A477]/35">
                         {faq.a}
                       </div>
                     </motion.div>

@@ -240,10 +240,11 @@ export const PackagingShowcase: React.FC = () => {
 
               <div className="p-4 bg-[#FAF1E6] rounded-xl border border-[#E9D5BD]">
                 <h4 className="font-serif-luxury font-bold text-lg text-[#281711] mb-1">
-                  Rigid Gift Boxes
+                  Curated Gift Boxes
                 </h4>
                 <p className="text-xs text-[#442719]/80 leading-relaxed">
-                  Available in 6, 12, or 24 piece assortments. Tied with satin ribbon and personalized calligraphy card.
+                  Combine our verified chocolate packs with ribbon finishing and a personalized
+                  bespoke gift card written in the checkout drawer.
                 </p>
                 <span className="inline-block mt-2 text-[11px] text-[#885137] font-semibold">
                   Available on Order

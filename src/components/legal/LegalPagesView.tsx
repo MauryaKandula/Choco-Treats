@@ -39,7 +39,7 @@ export const LegalPagesView: React.FC = () => {
   const [gEmail, setGEmail] = useState('');
   const [gPhone, setGPhone] = useState('');
   const [gOrderId, setGOrderId] = useState('');
-  const [gCategory, setGCategory] = useState('order_quality');
+  const [gCategory, setGCategory] = useState<'order_issue' | 'quality_food_safety' | 'delivery' | 'privacy_data' | 'bulk_enquiry' | 'other'>('order_issue');
   const [gDesc, setGDesc] = useState('');
   const [gSubmitting, setGSubmitting] = useState(false);
   const [gError, setGError] = useState<string | null>(null);
@@ -201,10 +201,15 @@ export const LegalPagesView: React.FC = () => {
                   <li>
                     <strong>Your Rights:</strong> Under the Digital Personal Data Protection Act, 2023,
                     you may request access, correction, or deletion of your order contact records at any
-                    time via our Grievance Desk or by emailing{' '}
-                    <a href={`mailto:${businessConfig.ownerEmail}`} className="underline font-semibold">
-                      {businessConfig.ownerEmail}
-                    </a>
+                    time via our Grievance Desk or by contacting {businessConfig.businessPhone}
+                    {businessConfig.emailConfirmed && businessConfig.ownerEmail ? (
+                      <>
+                        {' '}or{' '}
+                        <a href={`mailto:${businessConfig.ownerEmail}`} className="underline font-semibold">
+                          {businessConfig.ownerEmail}
+                        </a>
+                      </>
+                    ) : null}
                     .
                   </li>
                   <li>
@@ -231,9 +236,14 @@ export const LegalPagesView: React.FC = () => {
                     <strong>Serviceable Pincodes:</strong> {businessConfig.serviceablePincodes.join(', ')}.
                   </li>
                   <li>
-                    <strong>Delivery Fee:</strong> ₹{businessConfig.localDeliveryFee} flat local
-                    cool-pouch delivery fee; complimentary on orders of ₹
-                    {businessConfig.freeDeliveryThreshold} and above, or ₹0 for studio pickup.
+                    <strong>Delivery Fee:</strong>{' '}
+                    {businessConfig.localDeliveryFee !== null
+                      ? `₹${businessConfig.localDeliveryFee} flat local delivery fee${
+                          businessConfig.freeDeliveryThreshold
+                            ? `; complimentary on orders of ₹${businessConfig.freeDeliveryThreshold} and above`
+                            : ''
+                        }, or ₹0 for studio self-pickup.`
+                      : 'Confirmed transparently based on drop distance in Visakhapatnam prior to order confirmation; ₹0 for studio self-pickup.'}
                   </li>
                   <li>
                     <strong>Lead Time:</strong> Standard flavours require 12–24 hours; custom boxes and
@@ -295,9 +305,10 @@ export const LegalPagesView: React.FC = () => {
                   Food Safety & Allergen Information
                 </h2>
                 <p>
-                  All chocolates are crafted eggless (100% vegetarian) in small batches without synthetic
-                  preservatives. Allergen disclosures (Milk/Dairy, Tree Nuts — Almond, Pistachio, Cashew,
-                  Wheat/Gluten, Soy Lecithin, Caffeine) are listed on every product detail card.
+                  All chocolates are handcrafted in small batches in Visakhapatnam. Visible
+                  ingredients and potential allergens (Milk/Dairy, Tree Nuts including Almonds,
+                  Dried Berries, Coffee/Caffeine) are disclosed on each product card, with final
+                  ingredient declarations verified directly by the owner prior to commercial dispatch.
                 </p>
                 <p className="text-xs text-[#593829]">
                   Please review our dedicated Certifications page for current FSSAI and local kitchen
@@ -355,9 +366,11 @@ export const LegalPagesView: React.FC = () => {
                     <div>
                       <strong>Grievance Officer:</strong> {businessConfig.ownerName} (Founder, Choco by Ammu)
                     </div>
-                    <div>
-                      <strong>Email:</strong> {businessConfig.ownerEmail}
-                    </div>
+                    {businessConfig.emailConfirmed && businessConfig.ownerEmail && (
+                      <div>
+                        <strong>Email:</strong> {businessConfig.ownerEmail}
+                      </div>
+                    )}
                     <div>
                       <strong>Phone / WhatsApp:</strong> {businessConfig.businessPhone}
                     </div>
@@ -406,14 +419,24 @@ export const LegalPagesView: React.FC = () => {
                   </div>
                   <select
                     value={gCategory}
-                    onChange={(e) => setGCategory(e.target.value)}
+                    onChange={(e) =>
+                      setGCategory(
+                        e.target.value as
+                          | 'order_issue'
+                          | 'quality_food_safety'
+                          | 'delivery'
+                          | 'privacy_data'
+                          | 'bulk_enquiry'
+                          | 'other'
+                      )
+                    }
                     className="w-full min-h-[44px] px-3.5 py-2 text-xs bg-white rounded-xl border border-[#C4A477]/50"
                   >
-                    <option value="order_quality">Order Quality / Freshness</option>
+                    <option value="order_issue">Order Issue / Refund / Cancellation</option>
+                    <option value="quality_food_safety">Quality / Food Safety / Allergen</option>
                     <option value="delivery">Delivery Delay or Damage</option>
-                    <option value="refund">Refund / Cancellation Request</option>
-                    <option value="allergen_safety">Food Safety / Allergen Concern</option>
-                    <option value="privacy_dpdp">Privacy / DPDP Data Request</option>
+                    <option value="privacy_data">Privacy / DPDP Data Request</option>
+                    <option value="bulk_enquiry">Bulk / Event Enquiry</option>
                     <option value="other">Other Concern</option>
                   </select>
                   <textarea

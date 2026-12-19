@@ -35,27 +35,28 @@ export const Footer: React.FC = () => {
               “{businessConfig.tagline}”
             </p>
             <p className="text-xs text-[#EFE4D4]/80 leading-relaxed max-w-sm">
-              Handcrafted small-batch artisan chocolates by <strong>{businessConfig.ownerName}</strong>.
-              Bespoke gift boxes, complimentary luxury gift message cards, and curated hampers in
-              Visakhapatnam.
+              Handcrafted small-batch artisan chocolates in Visakhapatnam. Curated chocolate packs,
+              custom gift boxes, complimentary bespoke gift cards, and celebration bulk orders.
             </p>
 
             <div className="pt-1 space-y-2 text-xs text-[#EFE4D4]/90">
               <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-[#C4A477] shrink-0" />
-                <a href="tel:+918121216789" className="hover:text-white font-mono">
+                <a href={`tel:${businessConfig.businessPhone.replace(/\s+/g, '')}`} className="hover:text-white font-mono">
                   {businessConfig.businessPhone}
                 </a>
               </div>
-              <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-[#C4A477] shrink-0" />
-                <a
-                  href={`mailto:${businessConfig.ownerEmail}`}
-                  className="hover:text-white underline underline-offset-2 transition-colors"
-                >
-                  {businessConfig.ownerEmail}
-                </a>
-              </div>
+              {businessConfig.emailConfirmed && businessConfig.ownerEmail && (
+                <div className="flex items-center gap-2">
+                  <Mail className="w-3.5 h-3.5 text-[#C4A477] shrink-0" />
+                  <a
+                    href={`mailto:${businessConfig.ownerEmail}`}
+                    className="hover:text-white underline underline-offset-2 transition-colors"
+                  >
+                    {businessConfig.ownerEmail}
+                  </a>
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-[#C4A477] shrink-0" />
                 <span>{businessConfig.serviceableCity}</span>
@@ -72,11 +73,10 @@ export const Footer: React.FC = () => {
               {[
                 { id: 'home' as ActiveTab, label: 'Home' },
                 { id: 'shop' as ActiveTab, label: 'Shop Chocolates' },
-                { id: 'customize' as ActiveTab, label: 'Custom Box Builder' },
-                { id: 'bulk' as ActiveTab, label: 'Bulk & Corporate Gifting' },
-                { id: 'track' as ActiveTab, label: 'Track Live Order' },
+                { id: 'customize' as ActiveTab, label: 'Custom Gift Box' },
+                { id: 'bulk' as ActiveTab, label: 'Bulk & Corporate' },
+                { id: 'track' as ActiveTab, label: 'Track Order' },
                 { id: 'story' as ActiveTab, label: 'Our Story' },
-                { id: 'certifications' as ActiveTab, label: 'Certifications & Safety' },
                 { id: 'contact' as ActiveTab, label: 'Contact & FAQ' },
               ].map((link) => (
                 <li key={link.id}>
@@ -115,11 +115,11 @@ export const Footer: React.FC = () => {
           {/* Direct WhatsApp & Support Column */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-widest text-[#C4A477]">
-              WhatsApp Business Desk
+              Direct Ordering Desk
             </h4>
             <p className="text-xs text-[#EFE4D4]/80 leading-relaxed">
-              Need custom occasion hampers, wedding favours, or immediate help with a delivery?
-              Message our Visakhapatnam studio directly.
+              Need custom occasion hampers, wedding favours, or bulk pricing? Reach our
+              Visakhapatnam studio directly by phone or WhatsApp.
             </p>
             <div className="pt-1 flex flex-col gap-2.5">
               <a
@@ -129,17 +129,19 @@ export const Footer: React.FC = () => {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs text-white font-semibold transition-colors w-fit"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>WhatsApp +91 8121216789</span>
+                <span>WhatsApp {businessConfig.businessPhone}</span>
               </a>
 
-              <button
-                type="button"
-                onClick={() => handleNav('certifications')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#382018] hover:bg-[#593829] text-xs text-[#C4A477] font-medium transition-colors w-fit border border-[#C4A477]/25 cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Food Safety & Certifications</span>
-              </button>
+              {businessConfig.featureFlags.enablePublicCertificates && (
+                <button
+                  type="button"
+                  onClick={() => handleNav('certifications')}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#382018] hover:bg-[#593829] text-xs text-[#C4A477] font-medium transition-colors w-fit border border-[#C4A477]/25 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Food Safety & Certifications</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -154,10 +156,10 @@ export const Footer: React.FC = () => {
             type="button"
             onClick={() => handleNav('admin')}
             className="inline-flex items-center gap-1.5 text-[11px] text-[#C4A477]/75 hover:text-[#FAF5EC] transition-colors cursor-pointer"
-            title="Restricted Owner Administration Portal"
+            title="Restricted Staff & Owner Administration Portal"
           >
             <Lock className="w-3 h-3" />
-            <span>Owner Portal</span>
+            <span>Staff Portal</span>
           </button>
         </div>
       </div>

@@ -6,17 +6,21 @@ pages_build_output_dir = "dist"
 APP_URL = "https://chocobyammu.com"
 BUSINESS_ORDER_PHONE = "+918121216789"
 BUSINESS_WHATSAPP_NUMBER = "918121216789"
-BUSINESS_OWNER_EMAIL = "puchakaralaamanya@gmail.com"
+# Leave BUSINESS_OWNER_EMAIL blank until owner confirms final spelling
+BUSINESS_OWNER_EMAIL = ""
 RELEASE_MODE = "production_preview"
 ENABLE_COMMERCIAL_ORDERING = "false"
 ENABLE_ONLINE_PAYMENTS = "false"
+ENABLE_LIVE_EMAIL = "false"
 ENABLE_LIVE_SMS = "false"
 ENABLE_AUTOMATED_WHATSAPP = "false"
-ENABLE_PUBLIC_CERTIFICATES = "true"
-ENABLE_EXPERIMENTAL_PRODUCTS = "true"
+ENABLE_PUBLIC_CERTIFICATES = "false"
+ENABLE_EXPERIMENTAL_PRODUCTS = "false"
+MAINTENANCE_MODE = "false"
 
-# Uncomment and attach your actual D1 database ID after running:
-# npx wrangler d1 create choco-by-ammu-db
+# Attach your actual Cloudflare D1 database ID after running:
+#   npx wrangler d1 create choco-by-ammu-db
+#   npx wrangler d1 migrations apply choco-by-ammu-db --remote
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "choco-by-ammu-db"

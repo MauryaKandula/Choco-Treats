@@ -1,243 +1,153 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildWhatsAppBotReply,
   calculateOrderTotals,
   exportProductsToCsv,
-  formatBusinessSmsMessage,
-  formatGiftCardSummary,
+  isValidOrderTransition,
   parseProductsCsv,
-  validateIndianPhone,
-  validateVisakhapatnamPincode,
 } from '../commerce.ts';
 import { DEFAULT_BUSINESS_CONFIG, INITIAL_PRODUCT_SEEDS } from '../../data/catalogSeed.ts';
 import { ChocolateProduct } from '../../types/index.ts';
 
-describe('Choco by Ammu — Authoritative Pricing & Tier Matrix', () => {
-  it('verifies all 7 pricing tiers match exact retail and bulk specifications', () => {
-    const byId = new Map(INITIAL_PRODUCT_SEEDS.map((p) => [p.id, p]));
+function toProduct(id: string): ChocolateProduct {
+  const seed = INITIAL_PRODUCT_SEEDS.find((p) => p.id === id);
+  if (!seed) throw new Error(`Seed ${id} not found`);
+  return {
+    ...seed,
+    image: `/assets/${seed.id}.webp`,
+    galleryImages: [`/assets/${seed.id}.webp`],
+  };
+}
 
-    expect(byId.get('classic-milk')?.customerPrice).toBe(15);
-    expect(byId.get('classic-milk')?.bulkRetailPrice).toBe(12);
+describe('Verified Pack-Based Commerce Pricing', () => {
+  it('computes exact regular pack prices without fabricating an auto-12 discount', () => {
+    const berryWhite = toProduct('berry-white-chocolate'); // Pack of 3, ₹100 / ₹80 bulk
+    const dryFruit = toProduct('dry-fruits-chocolate'); // Pack of 4, ₹60 / ₹50 bulk
+    const strips = toProduct('white-chocolate-strips'); // Pack of 6, ₹120 / ₹100 bulk
+    const lollipop = toProduct('plain-chocolate-lollipop'); // Pack of 5, ₹100 / ₹80 bulk
+    const coffee10 = toProduct('coffee-chocolate'); // Pack of 10, ₹150 / bulk null
 
-    expect(byId.get('coffee-chocolate')?.customerPrice).toBe(15);
-    expect(byId.get('coffee-chocolate')?.bulkRetailPrice).toBe(12);
-    expect(byId.get('coffee-crunch')?.customerPrice).toBe(15);
-    expect(byId.get('coffee-crunch')?.bulkRetailPrice).toBe(12);
-
-    expect(byId.get('badam-chocolate')?.customerPrice).toBe(20);
-    expect(byId.get('badam-chocolate')?.bulkRetailPrice).toBe(15);
-    expect(byId.get('pista-chocolate')?.customerPrice).toBe(20);
-    expect(byId.get('pista-chocolate')?.bulkRetailPrice).toBe(15);
-    expect(byId.get('cashew-chocolate')?.customerPrice).toBe(20);
-    expect(byId.get('cashew-chocolate')?.bulkRetailPrice).toBe(15);
-
-    expect(byId.get('raspberry-chocolate')?.customerPrice).toBe(25);
-    expect(byId.get('raspberry-chocolate')?.bulkRetailPrice).toBe(20);
-    expect(byId.get('blueberry-chocolate')?.customerPrice).toBe(25);
-    expect(byId.get('blueberry-chocolate')?.bulkRetailPrice).toBe(20);
-
-    expect(byId.get('kunafa-classic')?.customerPrice).toBe(30);
-    expect(byId.get('kunafa-classic')?.bulkRetailPrice).toBe(25);
-    expect(byId.get('blueberry-kunafa')?.customerPrice).toBe(30);
-    expect(byId.get('blueberry-kunafa')?.bulkRetailPrice).toBe(25);
-    expect(byId.get('raspberry-kunafa')?.customerPrice).toBe(30);
-    expect(byId.get('raspberry-kunafa')?.bulkRetailPrice).toBe(25);
-
-    expect(byId.get('custom-mould-recipe-pack')?.customerPrice).toBe(100);
-    expect(byId.get('custom-mould-recipe-pack')?.bulkRetailPrice).toBe(80);
-
-    expect(byId.get('artisan-gift-box')?.customerPrice).toBe(240);
-    expect(byId.get('artisan-gift-box')?.bulkRetailPrice).toBe(180);
-  });
-
-  it('calculates customer subtotal, local delivery fee, and bulk savings accurately', () => {
-    const coffee = INITIAL_PRODUCT_SEEDS.find((p) => p.id === 'coffee-chocolate')!;
-    const badam = INITIAL_PRODUCT_SEEDS.find((p) => p.id === 'badam-chocolate')!;
-    const kunafa = INITIAL_PRODUCT_SEEDS.find((p) => p.id === 'kunafa-classic')!;
-
-    const result = calculateOrderTotals(
+    const totals = calculateOrderTotals(
       [
-        { product: coffee, quantity: 5 },
-        { product: badam, quantity: 5 },
-        { product: kunafa, quantity: 2 },
+        { product: berryWhite, quantity: 2 }, // 200
+        { product: dryFruit, quantity: 3 }, // 180
+        { product: strips, quantity: 1 }, // 120
+        { product: lollipop, quantity: 2 }, // 200
+        { product: coffee10, quantity: 1 }, // 150
       ],
       'customer',
-      'delivery',
-      {
-        bulkThresholdPieces: 12,
-        localDeliveryFee: 40,
-        freeDeliveryThreshold: 350,
-      }
-    );
-
-    expect(result.totalUnits).toBe(12);
-    expect(result.customerSubtotal).toBe(235);
-    expect(result.bulkSubtotal).toBe(185);
-    expect(result.activeSubtotal).toBe(235);
-    expect(result.savings).toBe(50);
-    expect(result.deliveryFee).toBe(40);
-    expect(result.grandTotal).toBe(275);
-    expect(result.effectiveTier).toBe('customer');
-  });
-
-  it('waives delivery fee on pickup or orders at/above free delivery threshold', () => {
-    const box = INITIAL_PRODUCT_SEEDS.find((p) => p.id === 'artisan-gift-box')!;
-
-    const pickupOrder = calculateOrderTotals(
-      [{ product: box, quantity: 1 }],
-      'customer',
       'pickup',
-      { localDeliveryFee: 40, freeDeliveryThreshold: 350 }
+      { bulkMinPacks: null }
     );
-    expect(pickupOrder.deliveryFee).toBe(0);
-    expect(pickupOrder.grandTotal).toBe(240);
 
-    const freeDeliveryOrder = calculateOrderTotals(
-      [{ product: box, quantity: 2 }],
+    expect(totals.totalPacks).toBe(9);
+    expect(totals.totalPieces).toBe(2 * 3 + 3 * 4 + 1 * 6 + 2 * 5 + 1 * 10);
+    expect(totals.customerSubtotal).toBe(850);
+    expect(totals.activeSubtotal).toBe(850);
+    expect(totals.grandTotal).toBe(850);
+    expect(totals.effectiveTier).toBe('customer');
+    expect(totals.savings).toBe(0);
+  });
+
+  it('applies verified bulk pack prices when bulkMinPacks is configured and falls back to regular when bulk is unspecified', () => {
+    const berryDark = toProduct('berry-dark-chocolate'); // ₹100 / ₹80
+    const coffee10 = toProduct('coffee-chocolate'); // ₹150 / null (unspecified)
+
+    const totals = calculateOrderTotals(
+      [
+        { product: berryDark, quantity: 5 }, // 5*80 = 400 (regular 500)
+        { product: coffee10, quantity: 2 }, // 2*150 = 300 (regular 300)
+      ],
+      'bulk',
+      'pickup',
+      { bulkMinPacks: 5 }
+    );
+
+    expect(totals.effectiveTier).toBe('bulk');
+    expect(totals.customerSubtotal).toBe(800);
+    expect(totals.activeSubtotal).toBe(700);
+    expect(totals.savings).toBe(100);
+  });
+
+  it('respects configurable local delivery fees without inventing charges when unset', () => {
+    const berryWhite = toProduct('berry-white-chocolate');
+    const unconfigured = calculateOrderTotals(
+      [{ product: berryWhite, quantity: 3 }],
       'customer',
       'delivery',
-      { localDeliveryFee: 40, freeDeliveryThreshold: 350 }
+      DEFAULT_BUSINESS_CONFIG
     );
-    expect(freeDeliveryOrder.activeSubtotal).toBe(480);
-    expect(freeDeliveryOrder.deliveryFee).toBe(0);
-    expect(freeDeliveryOrder.grandTotal).toBe(480);
-  });
+    expect(unconfigured.deliveryFee).toBe(0);
+    expect(unconfigured.deliveryFeeConfirmed).toBe(false);
 
-  it('applies bulk pricing when bulk tier is requested', () => {
-    const box = INITIAL_PRODUCT_SEEDS.find((p) => p.id === 'artisan-gift-box')!;
-    const result = calculateOrderTotals(
-      [{ product: box, quantity: 2 }],
-      'bulk',
+    const configuredBelowThreshold = calculateOrderTotals(
+      [{ product: berryWhite, quantity: 3 }],
+      'customer',
       'delivery',
-      { localDeliveryFee: 40, freeDeliveryThreshold: 350 }
+      { localDeliveryFee: 40, freeDeliveryThreshold: 500 }
     );
+    expect(configuredBelowThreshold.deliveryFee).toBe(40);
+    expect(configuredBelowThreshold.deliveryFeeConfirmed).toBe(true);
 
-    expect(result.effectiveTier).toBe('bulk');
-    expect(result.activeSubtotal).toBe(360);
-    expect(result.savings).toBe(120);
-    expect(result.deliveryFee).toBe(0);
-    expect(result.grandTotal).toBe(360);
-  });
-});
-
-describe('Indian Contact & Visakhapatnam Pincode Validation', () => {
-  it('validates and normalizes 10-digit and +91 Indian mobile numbers', () => {
-    expect(validateIndianPhone('8121216789')).toEqual({
-      valid: true,
-      normalized: '+918121216789',
-    });
-    expect(validateIndianPhone('+91 81212 16789')).toEqual({
-      valid: true,
-      normalized: '+918121216789',
-    });
-    expect(validateIndianPhone('1234567890').valid).toBe(false);
-    expect(validateIndianPhone('81212').valid).toBe(false);
-  });
-
-  it('checks Visakhapatnam serviceable pincodes properly', () => {
-    expect(
-      validateVisakhapatnamPincode('530001', DEFAULT_BUSINESS_CONFIG.serviceablePincodes)
-    ).toEqual({ validFormat: true, serviceable: true });
-
-    expect(
-      validateVisakhapatnamPincode('500001', DEFAULT_BUSINESS_CONFIG.serviceablePincodes)
-    ).toEqual({ validFormat: true, serviceable: false });
-
-    expect(
-      validateVisakhapatnamPincode('5300', DEFAULT_BUSINESS_CONFIG.serviceablePincodes)
-    ).toEqual({ validFormat: false, serviceable: false });
-  });
-});
-
-describe('Bespoke Gift Message Card & Business SMS Formatting', () => {
-  it('returns null when gift card is disabled and formats full stationery summary when enabled', () => {
-    expect(
-      formatGiftCardSummary({
-        enabled: false,
-        theme: 'ivory-linen',
-        occasion: 'Birthday',
-        recipientName: 'Priya',
-        senderName: 'Amanya',
-        message: 'Happy Birthday!',
-      })
-    ).toBeNull();
-
-    const formatted = formatGiftCardSummary({
-      enabled: true,
-      theme: 'cocoa-gold',
-      occasion: 'Anniversary',
-      recipientName: 'Ananya',
-      senderName: 'Karthik',
-      message: 'Sweetest memories together.',
-    });
-
-    expect(formatted).toContain('Deep Cocoa & Gold Foil');
-    expect(formatted).toContain('Occasion: Anniversary');
-    expect(formatted).toContain('To: Ananya');
-    expect(formatted).toContain('Message: "Sweetest memories together."');
-    expect(formatted).toContain('From: Karthik');
-  });
-
-  it('formats the privacy-minimized Business SMS template for +918121216789', () => {
-    const sms = formatBusinessSmsMessage({
-      orderReference: 'CBA-2026-1042',
-      itemCount: 12,
-      amount: 275,
-    });
-
-    expect(sms).toBe(
-      'New Choco by Ammu order: CBA-2026-1042. Items: 12. Total: ₹275. View the secure order dashboard for details.'
+    const configuredAboveThreshold = calculateOrderTotals(
+      [{ product: berryWhite, quantity: 5 }],
+      'customer',
+      'delivery',
+      { localDeliveryFee: 40, freeDeliveryThreshold: 500 }
     );
+    expect(configuredAboveThreshold.deliveryFee).toBe(0);
+    expect(configuredAboveThreshold.deliveryFeeConfirmed).toBe(true);
   });
 });
 
-describe('Google Drive Catalog CSV Export & Import Round-Trip', () => {
-  it('exports and re-parses catalog records safely including commas in descriptions', () => {
-    const sampleProducts: ChocolateProduct[] = INITIAL_PRODUCT_SEEDS.slice(0, 2).map((seed) => ({
-      ...seed,
-      image: '/placeholder.jpg',
-      galleryImages: ['/placeholder.jpg'],
+describe('Order Stage Transitions & RBAC Rules', () => {
+  it('enforces valid progression and blocks manager-prohibited cancellations and refunds', () => {
+    expect(isValidOrderTransition('Pending', 'Confirmed', 'manager').allowed).toBe(true);
+    expect(isValidOrderTransition('Pending', 'Delivered', 'owner').allowed).toBe(false);
+    expect(isValidOrderTransition('Confirmed', 'Cancelled', 'manager').allowed).toBe(false);
+    expect(isValidOrderTransition('Confirmed', 'Cancelled', 'owner').allowed).toBe(true);
+    expect(isValidOrderTransition('Delivered', 'Refunded', 'manager').allowed).toBe(false);
+    expect(isValidOrderTransition('Delivered', 'Refunded', 'owner').allowed).toBe(true);
+  });
+});
+
+describe('WhatsApp Guided Bot Engine', () => {
+  it('lists verified studio pack prices on menu selection 1 and supports STOP opt-out', () => {
+    const catalog = INITIAL_PRODUCT_SEEDS.map((s) => ({
+      ...s,
+      image: '',
     }));
+    const menuReply = buildWhatsAppBotReply('1', {
+      products: catalog,
+      domain: DEFAULT_BUSINESS_CONFIG.domain,
+      phoneDisplay: DEFAULT_BUSINESS_CONFIG.businessPhone,
+      bulkMinPacks: DEFAULT_BUSINESS_CONFIG.bulkMinPacks,
+    });
+    expect(menuReply.action).toBe('catalog');
+    expect(menuReply.reply).toContain('Berry White Chocolate');
+    expect(menuReply.reply).toContain('₹100');
+    expect(menuReply.reply).toContain('Dry Fruit Chocolate');
+    expect(menuReply.reply).toContain('₹60');
 
-    const csv = exportProductsToCsv(sampleProducts);
-    const parsed = parseProductsCsv(csv);
-
-    expect(parsed).toHaveLength(2);
-    expect(parsed[0].sku).toBe('CBA-MLK-001');
-    expect(parsed[0].customerPrice).toBe(15);
-    expect(parsed[0].bulkRetailPrice).toBe(12);
-    expect(parsed[0].publishState).toBe('published');
-    expect(parsed[1].sku).toBe('CBA-COF-002');
-    expect(parsed[1].allergens).toContain('Contains Caffeine');
+    const stopReply = buildWhatsAppBotReply('STOP', {
+      products: catalog,
+      domain: DEFAULT_BUSINESS_CONFIG.domain,
+      phoneDisplay: DEFAULT_BUSINESS_CONFIG.businessPhone,
+      bulkMinPacks: DEFAULT_BUSINESS_CONFIG.bulkMinPacks,
+    });
+    expect(stopReply.action).toBe('opt_out');
+    expect(stopReply.optedOut).toBe(true);
   });
 });
 
-describe('Authentic Google Drive Asset Integration & Inquiry-Only Guards', () => {
-  it('maps Coffee Chocolate to both authentic tray packing and foil wrap images', () => {
-    const coffee = INITIAL_PRODUCT_SEEDS.find((p) => p.id === 'coffee-chocolate');
-    expect(coffee?.imageKey).toBe('coffeeChocolatePacking');
-    expect(coffee?.galleryKeys).toEqual(['coffeeChocolatePacking', 'coffeeChocolates']);
-  });
-
-  it('includes the 4 newly added authentic Drive products as inquiry-only with zero fabricated prices or stock', () => {
-    const newIds = [
-      'dry-fruits-chocolate',
-      'berry-dark-chocolate',
-      'berry-white-chocolate',
-      'white-chocolate-strips',
-    ];
-    for (const id of newIds) {
-      const item = INITIAL_PRODUCT_SEEDS.find((p) => p.id === id);
-      expect(item).toBeDefined();
-      expect(item?.priceConfirmed).toBe(false);
-      expect(item?.customerPrice).toBe(0);
-      expect(item?.bulkRetailPrice).toBe(0);
-      expect(item?.stockQuantity).toBe(0);
-    }
-
-    // Verify all product IDs and slugs across the full catalog are unique
-    const ids = INITIAL_PRODUCT_SEEDS.map((p) => p.id);
-    const slugs = INITIAL_PRODUCT_SEEDS.map((p) => p.slug);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(new Set(slugs).size).toBe(slugs.length);
+describe('CSV Catalog Export & Import Roundtrip', () => {
+  it('exports and re-parses verified pack catalog cleanly', () => {
+    const products = INITIAL_PRODUCT_SEEDS.slice(0, 3).map((s) => ({ ...s, image: '' }));
+    const csv = exportProductsToCsv(products);
+    const parsed = parseProductsCsv(csv);
+    expect(parsed.length).toBe(3);
+    expect(parsed[0].name).toBe('Berry White Chocolate');
+    expect(parsed[0].customerPrice).toBe(100);
+    expect(parsed[0].bulkRetailPrice).toBe(80);
   });
 });

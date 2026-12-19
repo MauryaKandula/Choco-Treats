@@ -1,98 +1,46 @@
 // Cloudflare Pages Function catch-all API handler for chocobyammu.com
-// Mirrors server.ts API contract when deployed to Cloudflare Pages with D1 binding `env.DB`.
+// Executes the exact same shared coreApi engine as Express preview, backed by Cloudflare D1 (`env.DB`).
 
-interface Env {
-  DB?: {
-    prepare: (query: string) => {
-      bind: (...params: unknown[]) => {
-        all: () => Promise<{ results: unknown[] }>;
-        first: () => Promise<Record<string, unknown> | null>;
-        run: () => Promise<{ success: boolean }>;
-      };
-    };
-  };
-  APP_URL?: string;
-  RELEASE_MODE?: string;
-  BUSINESS_ORDER_PHONE?: string;
-  ENABLE_COMMERCIAL_ORDERING?: string;
-  ENABLE_ONLINE_PAYMENTS?: string;
-  ENABLE_LIVE_SMS?: string;
-  MSG91_AUTH_KEY?: string;
-  MSG91_SENDER_ID?: string;
-  MSG91_DLT_ORDER_TEMPLATE_ID?: string;
+import { ApiEnv, handleApiRequest } from '../../src/server/coreApi.ts';
+import { D1DatabaseLike, D1DataStore, MemoryFileStore } from '../../src/server/storage.ts';
+
+interface CloudflareEnv extends ApiEnv {
+  DB?: D1DatabaseLike;
 }
 
-const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'no-store',
-    },
-  });
-
-export const onRequest = async (context: { request: Request; env: Env }) => {
+export const onRequest = async (context: { request: Request; env: CloudflareEnv }): Promise<Response> => {
   const { request, env } = context;
   const url = new URL(request.url);
-  const path = url.pathname;
+  const path = url.pathname.replace(/\/+$/, '') || '/';
 
-  if (path === '/api/health') {
-    return json({
-      ok: true,
-      brand: 'Choco by Ammu',
-      domain: env.APP_URL || 'https://chocobyammu.com',
-      runtime: 'cloudflare-pages-functions',
-      databaseBound: Boolean(env.DB),
-      releaseMode: env.RELEASE_MODE || 'production_preview',
-      timestamp: new Date().toISOString(),
-    });
-  }
-
-  if (path === '/api/config' && request.method === 'GET') {
-    return json({
-      brandName: 'Choco by Ammu',
-      domain: env.APP_URL || 'https://chocobyammu.com',
-      releaseMode: env.RELEASE_MODE || 'production_preview',
-      featureFlags: {
-        enableCommercialOrdering: env.ENABLE_COMMERCIAL_ORDERING === 'true',
-        enableOnlinePayments: env.ENABLE_ONLINE_PAYMENTS === 'true',
-        enableLiveSms: env.ENABLE_LIVE_SMS === 'true' && Boolean(env.MSG91_AUTH_KEY),
-        enableAutomatedWhatsApp: false,
-        enablePublicCertificates: true,
-        enableExperimentalProducts: true,
-        maintenanceMode: false,
-      },
-    });
-  }
-
+  // Public read-only health/config can still respond gracefully if D1 isn't bound yet
   if (!env.DB) {
-    return json(
-      {
+    if (path === '/api/health' || path === '/api/config' || path === '/api/products') {
+      const fallbackStore = new MemoryFileStore();
+      return handleApiRequest(request, env, fallbackStore, {
+        runtime: 'cloudflare-pages-functions',
+        databaseBound: false,
+      });
+    }
+    return new Response(
+      JSON.stringify({
         error:
-          'Cloudflare D1 database binding (DB) is not yet configured. Bind choco-by-ammu-db in Cloudflare Pages Settings -> Functions -> D1 database bindings and apply migrations/0001_initial_schema.sql.',
-      },
-      503
+          'Cloudflare D1 database binding (DB) is not yet configured. Bind choco-by-ammu-db in Cloudflare Pages Settings -> Functions -> D1 database bindings and apply migrations/0001_initial_schema.sql and migrations/0002_production_upgrade.sql.',
+      }),
+      {
+        status: 503,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store',
+        },
+      }
     );
   }
 
-  if (path === '/api/products' && request.method === 'GET') {
-    const { results } = await env.DB.prepare(
-      "SELECT * FROM products WHERE publish_state = 'published' AND is_active = 1 ORDER BY featured DESC, name ASC"
-    )
-      .bind()
-      .all();
-    return json({ products: results });
-  }
-
-  if (path === '/api/certificates' && request.method === 'GET') {
-    const { results } = await env.DB.prepare(
-      'SELECT id, name, issuing_authority, registration_number, issue_date, expiry_date, verification_url, verification_status, public_document_url, redacted_for_public, renewal_note FROM certificates ORDER BY id ASC'
-    )
-      .bind()
-      .all();
-    return json({ certificates: results });
-  }
-
-  return json({ error: 'Endpoint requires full D1 deployment or Express server runtime.' }, 404);
+  const d1Store = new D1DataStore(env.DB);
+  return handleApiRequest(request, env, d1Store, {
+    runtime: 'cloudflare-pages-functions',
+    databaseBound: true,
+  });
 };

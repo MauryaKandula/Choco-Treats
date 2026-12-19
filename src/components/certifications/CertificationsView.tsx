@@ -118,10 +118,10 @@ export const CertificationsView: React.FC = () => {
               Allergen & Cross-Contamination Disclosure
             </h3>
             <p className="text-xs text-[#382018]/85 leading-relaxed">
-              All Choco by Ammu chocolates are 100% vegetarian (eggless). Our small-batch kitchen in
-              Visakhapatnam processes <strong>milk/dairy, soy lecithin, almonds, pistachios, cashews,
-              coffee, and wheat/gluten</strong> (in Kunafa kataifi & wafer crunch). Trace cross-contact
-              is possible across batches.
+              Our small-batch kitchen in Visakhapatnam handles{' '}
+              <strong>milk/dairy, tree nuts (including almonds), dried berries, coffee, and cocoa</strong>.
+              Final ingredient and allergen labels are verified directly with the owner and printed
+              prior to dispatch; trace cross-contact is possible across batches.
             </p>
           </div>
 

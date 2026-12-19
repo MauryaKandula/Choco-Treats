@@ -1,129 +1,169 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
-import { Store, Coffee, Gift, Briefcase, Send, CheckCircle2, Copy, Mail, Sparkles } from 'lucide-react';
+import { PACK_PRICING_SUMMARY } from '../../data/chocolates.ts';
+import {
+  Store,
+  Coffee,
+  Gift,
+  Briefcase,
+  Send,
+  CheckCircle2,
+  Copy,
+  MessageCircle,
+  Phone,
+  Sparkles,
+  Info,
+} from 'lucide-react';
 
 export const BulkRetailView: React.FC = () => {
   const { businessConfig, showToast } = useApp();
 
-  const [inquiryType, setInquiryType] = useState('Coffee Shop & Café Supply');
+  const [inquiryType, setInquiryType] = useState('Events & Return Gifts');
   const [contactName, setContactName] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [phone, setPhone] = useState('');
-  const [estimatedQuantity, setEstimatedQuantity] = useState('50 - 100 pieces (₹15/pc Bulk Rate)');
-  const [flavorInterests, setFlavorInterests] = useState('Coffee, Coffee Crunch, Badam, Pista, Cashew, Milk Chocolate');
-  const [mouldAndRecipe, setMouldAndRecipe] = useState('Standard Mould · Signature Recipe');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [estimatedPacks, setEstimatedPacks] = useState('10 - 25 packs');
+  const [packInterests, setPackInterests] = useState(
+    'Berry White (Pack of 3), Berry Dark (Pack of 3), Dry Fruit (Pack of 4)'
+  );
   const [packagingReq, setPackagingReq] = useState('Individual Metallic Twist Wraps');
-  const [deliveryLocation, setDeliveryLocation] = useState('');
+  const [deliveryLocation, setDeliveryLocation] = useState('Visakhapatnam');
   const [notes, setNotes] = useState('');
 
+  const [submitting, setSubmitting] = useState(false);
+  const [ticketId, setTicketId] = useState<string | null>(null);
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
 
   const inquiryTypes = [
-    { id: 'cafe', label: 'Coffee Shop & Café Supply', icon: Coffee, desc: 'Single-piece artisan chocolates (₹15 wholesale rate) to accompany espresso and specialty drinks.' },
-    { id: 'retail', label: 'Retail Stocking & Boutiques', icon: Store, desc: '₹15 retailer supply rate with ₹25 customer MRP for stores, grocers, and gift counters.' },
-    { id: 'corporate', label: 'Corporate Gifting & Custom Moulds', icon: Briefcase, desc: 'Custom general recipes, one-time-use branded moulds, and gift boxes for teams & clients.' },
-    { id: 'events', label: 'Weddings & Return Gifts', icon: Gift, desc: 'Bespoke bulk confectionery at ₹15/piece crafted to match your celebration palette.' },
+    {
+      id: 'events',
+      label: 'Events & Return Gifts',
+      icon: Gift,
+      desc: 'Bulk pack rates for birthdays, weddings, festive gifting, and celebration hampers.',
+    },
+    {
+      id: 'cafe',
+      label: 'Café & Coffee Shop Supply',
+      icon: Coffee,
+      desc: 'Coffee Chocolate 10-piece packages and 50-piece packs tailored for hospitality partners.',
+    },
+    {
+      id: 'retail',
+      label: 'Retail & Boutique Stocking',
+      icon: Store,
+      desc: 'Verified bulk pack rates for local Visakhapatnam stores and boutique gift counters.',
+    },
+    {
+      id: 'corporate',
+      label: 'Corporate & Custom Hampers',
+      icon: Briefcase,
+      desc: 'Assorted studio packs with bespoke gift cards and custom presentation on enquiry.',
+    },
   ];
 
   const buildInquiryMessage = () => {
-    const messageLines = [
-      `Hello ${businessConfig.ownerName} (${businessConfig.brandName})!`,
-      `I would like to enquire about a Bulk / Retailer Service Order (₹15/pc wholesale tier):`,
-      `Inquiry Type: ${inquiryType}`,
+    return [
+      `Hello ${businessConfig.ownerName} (${businessConfig.brandName}),`,
+      `I would like to enquire about a Bulk / Event order:`,
+      `Category: ${inquiryType}`,
       `Contact Name: ${contactName}`,
-      businessName ? `Business Name: ${businessName}` : null,
+      businessName ? `Business / Event: ${businessName}` : null,
       `Phone: ${phone}`,
-      `Estimated Quantity: ${estimatedQuantity}`,
-      `Flavor Interests: ${flavorInterests}`,
-      `Mould & Recipe Service: ${mouldAndRecipe}`,
+      `Estimated Quantity: ${estimatedPacks}`,
+      `Interested Packs: ${packInterests}`,
       `Packaging Preference: ${packagingReq}`,
-      deliveryLocation ? `Delivery Area / City: ${deliveryLocation}` : null,
-      notes ? `Specific Notes: ${notes}` : null,
-      `Please confirm batch schedule, sample possibilities, and wholesale order details.`,
-    ].filter(Boolean);
-
-    return messageLines.join('\n');
+      deliveryLocation ? `Delivery Locality: ${deliveryLocation}` : null,
+      notes ? `Additional Notes: ${notes}` : null,
+      `Please confirm applicable bulk pack eligibility, lead time, and local delivery details.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contactName.trim() || !phone.trim()) {
-      showToast('Please enter your contact name and phone number');
+      showToast('Please enter your contact name and phone number.');
       return;
     }
 
     const fullMessage = buildInquiryMessage();
     setSubmittedMessage(fullMessage);
+    setSubmitting(true);
 
-    if (businessConfig.whatsappNumber) {
-      const cleanPhone = businessConfig.whatsappNumber.replace(/[^0-9]/g, '');
-      const encodedMsg = encodeURIComponent(fullMessage);
-      const waUrl = `https://wa.me/${cleanPhone}?text=${encodedMsg}`;
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-    } else {
-      showToast('Bulk inquiry prepared! Click Email Amanya or Copy Text below.');
+    try {
+      // Persist bulk enquiry to the studio admin dashboard via /api/grievances (bulk_enquiry category)
+      const res = await fetch('/api/grievances', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: contactName.trim(),
+          email: customerEmail.trim() || 'bulk-enquiry@chocobyammu.local',
+          phone: phone.trim(),
+          category: 'bulk_enquiry',
+          description: fullMessage,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTicketId(data?.grievance?.ticketId || null);
+        showToast('Bulk enquiry logged with the studio!');
+      } else {
+        showToast('Enquiry summary prepared below. Send via WhatsApp to connect immediately.');
+      }
+    } catch {
+      showToast('Enquiry summary prepared below. Send via WhatsApp to connect immediately.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleEmailInquiry = () => {
-    if (!contactName.trim() || !phone.trim()) {
-      showToast('Please enter your contact name and phone number first');
-      return;
-    }
-    const fullMessage = buildInquiryMessage();
-    setSubmittedMessage(fullMessage);
-    const subject = encodeURIComponent(
-      `${businessConfig.brandName} Bulk/Retailer Inquiry — ${businessName || contactName}`
-    );
-    const body = encodeURIComponent(fullMessage);
-    window.location.href = `mailto:${businessConfig.ownerEmail}?subject=${subject}&body=${body}`;
-  };
+  const whatsappShareUrl = submittedMessage
+    ? `https://wa.me/${businessConfig.whatsappNumber.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+        submittedMessage
+      )}`
+    : businessConfig.whatsappUrl;
 
   const copyToClipboard = () => {
     if (submittedMessage) {
       navigator.clipboard.writeText(submittedMessage);
-      showToast('Inquiry message copied to clipboard');
+      showToast('Enquiry summary copied to clipboard.');
     }
   };
 
   return (
     <div className="relative py-10 sm:py-16 overflow-hidden">
-      {/* Soft radial colour smudges */}
-      <div className="smudge-blob-caramel absolute -top-20 left-10 w-96 h-96 rounded-full" aria-hidden="true" />
-      <div className="smudge-blob-rose absolute bottom-10 right-10 w-96 h-96 rounded-full" aria-hidden="true" />
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Header */}
         <div className="max-w-3xl mb-8 sm:mb-12">
           <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-[#7D4C35] font-semibold mb-2">
-            <span>Wholesale & B2B Service</span>
+            <span>Bulk, Events & Retail Partnerships</span>
             <span aria-hidden="true">·</span>
-            <span>₹15 Bulk & Retailer Rate</span>
+            <span>Visakhapatnam Studio</span>
           </div>
-          <h1 className="text-3xl sm:text-5xl font-bold font-serif-luxury text-[#362016] tracking-tight">
-            Little Treats. Bigger Possibilities.
+          <h1 className="text-3xl sm:text-5xl font-bold font-serif-luxury text-[#21130F] tracking-tight">
+            Verified Pack Pricing for Events & Partners
           </h1>
-          <p className="mt-3 text-sm sm:text-base text-[#4A2C1E]/80 leading-relaxed">
-            Partner directly with <strong>{businessConfig.ownerName}</strong> ({businessConfig.ownerEmail}) for
-            cafés, retail counters, corporate events, and return gifts. Enjoy transparent{' '}
-            <strong className="text-[#362016]">₹15 per piece bulk/retailer pricing</strong> (₹25 customer MRP),
-            plus custom general recipes and one-time-use specialty moulds.
+          <p className="mt-3 text-sm sm:text-base text-[#382018]/80 leading-relaxed">
+            Every price below matches our verified studio price sheet per specified pack. Minimum
+            bulk pack eligibility and custom timelines are confirmed directly with{' '}
+            <strong>{businessConfig.ownerName}</strong> on{' '}
+            <span className="font-mono font-semibold">{businessConfig.businessPhone}</span>.
           </p>
         </div>
 
-        {/* Inquiry Form & Overview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* Left: Interactive Form */}
+          {/* Left: Verified Bulk Enquiry Form */}
           <div className="lg:col-span-7 soft-surface-card p-5 sm:p-8 rounded-2xl">
-            <h2 className="text-xl sm:text-2xl font-bold font-serif-luxury text-[#362016] mb-6">
-              Bulk, Retailer & Custom Service Form
+            <h2 className="text-xl sm:text-2xl font-bold font-serif-luxury text-[#21130F] mb-6">
+              Submit a Bulk or Retail Enquiry
             </h2>
 
-            <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
-              {/* Inquiry Type selection */}
+            <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#4A2C1E] mb-3">
-                  Inquiry Category
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#382018] mb-3">
+                  Enquiry Category
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {inquiryTypes.map((t) => {
@@ -136,16 +176,14 @@ export const BulkRetailView: React.FC = () => {
                         onClick={() => setInquiryType(t.label)}
                         className={`min-h-[60px] p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-3 touch-press ${
                           isSelected
-                            ? 'border-[#4A2C1E] bg-[#F8EFE4] shadow-xs ring-1 ring-[#4A2C1E]'
-                            : 'border-[#D7BD96]/40 bg-[#FFFDF9]/85 hover:bg-[#FAF1E6]'
+                            ? 'border-[#382018] bg-[#F8EFE4] shadow-xs ring-1 ring-[#382018]'
+                            : 'border-[#C4A477]/40 bg-[#FFFDF9]/85 hover:bg-[#FAF1E6]'
                         }`}
                       >
                         <Icon className="w-5 h-5 text-[#7D4C35] shrink-0 mt-0.5" />
                         <div>
-                          <span className="block text-xs font-bold text-[#362016]">
-                            {t.label}
-                          </span>
-                          <span className="block text-[11px] text-[#4A2C1E]/75 mt-0.5 leading-snug">
+                          <span className="block text-xs font-bold text-[#21130F]">{t.label}</span>
+                          <span className="block text-[11px] text-[#382018]/75 mt-0.5 leading-snug">
                             {t.desc}
                           </span>
                         </div>
@@ -155,10 +193,9 @@ export const BulkRetailView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Contact info grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
+                  <label className="block text-xs font-semibold text-[#382018] mb-1">
                     Contact Name *
                   </label>
                   <input
@@ -166,248 +203,261 @@ export const BulkRetailView: React.FC = () => {
                     required
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
-                    placeholder="e.g. Rahul Verma"
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
+                    placeholder="Your full name"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
-                    Business / Store / Event Name
+                  <label className="block text-xs font-semibold text-[#382018] mb-1">
+                    Business / Event Name
                   </label>
                   <input
                     type="text"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
-                    placeholder="e.g. Hilltop Café / Boutique"
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
+                    placeholder="e.g. Café, Store, or Wedding"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
-                    WhatsApp Phone Number *
+                  <label className="block text-xs font-semibold text-[#382018] mb-1">
+                    Phone / WhatsApp Number *
                   </label>
                   <input
                     type="tel"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. +91 98765 43210"
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
+                    placeholder="+91 98765 43210"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
-                    Estimated Quantity (₹15/pc Bulk Rate)
+                  <label className="block text-xs font-semibold text-[#382018] mb-1">
+                    Your Email (Optional)
                   </label>
-                  <select
-                    value={estimatedQuantity}
-                    onChange={(e) => setEstimatedQuantity(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
-                  >
-                    <option>25 - 50 pieces (₹15/pc Bulk Rate)</option>
-                    <option>50 - 100 pieces (₹15/pc Bulk Rate)</option>
-                    <option>100 - 250 pieces (₹15/pc Bulk Rate)</option>
-                    <option>250 - 500 pieces (₹15/pc Bulk Rate)</option>
-                    <option>500+ pieces (Recurring Retailer Supply)</option>
-                  </select>
+                  <input
+                    type="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
+                  />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
-                    Mould & Recipe Service Option
+                  <label className="block text-xs font-semibold text-[#382018] mb-1">
+                    Estimated Pack Quantity
                   </label>
                   <select
-                    value={mouldAndRecipe}
-                    onChange={(e) => setMouldAndRecipe(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
+                    value={estimatedPacks}
+                    onChange={(e) => setEstimatedPacks(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
                   >
-                    <option>Standard Mould · Signature Recipe</option>
-                    <option>Moulds: One-Time Use (Custom Shape/Theme)</option>
-                    <option>Custom General Recipe (Tailored Roast/Sweetness)</option>
-                    <option>Both One-Time Mould + Custom General Recipe</option>
+                    <option>5 - 10 packs</option>
+                    <option>10 - 25 packs</option>
+                    <option>25 - 50 packs</option>
+                    <option>50+ packs / Recurring Supply</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
+                  <label className="block text-xs font-semibold text-[#382018] mb-1">
                     Packaging Preference
                   </label>
                   <select
                     value={packagingReq}
                     onChange={(e) => setPackagingReq(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
                   >
                     <option>Individual Metallic Twist Wraps</option>
-                    <option>Silver Foil with Satin Ribbon</option>
-                    <option>Rigid 6-Piece Gift Boxes</option>
-                    <option>Rigid 12-Piece Gift Boxes</option>
-                    <option>Custom Branded Wrapper / Tag</option>
+                    <option>Standard Studio Pack Sealing</option>
+                    <option>Gift Box Assortment (Quote on Enquiry)</option>
+                    <option>Tray Packing with Pleated Liners</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
-                    Flavor Selection
+                  <label className="block text-xs font-semibold text-[#382018] mb-1">
+                    Interested Packs
                   </label>
                   <input
                     type="text"
-                    value={flavorInterests}
-                    onChange={(e) => setFlavorInterests(e.target.value)}
-                    placeholder="Coffee, Coffee Crunch, Badam, Pista, Cashew, Milk, Kunafa"
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
+                    value={packInterests}
+                    onChange={(e) => setPackInterests(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
-                    Delivery Area / City
+                  <label className="block text-xs font-semibold text-[#382018] mb-1">
+                    Delivery Locality
                   </label>
                   <input
                     type="text"
                     value={deliveryLocation}
                     onChange={(e) => setDeliveryLocation(e.target.value)}
-                    placeholder="e.g. Local City Center"
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
+                    placeholder="Visakhapatnam locality"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#4A2C1E] mb-1">
-                  Specific Requests or Timeline
+                <label className="block text-xs font-semibold text-[#382018] mb-1">
+                  Event Date or Specific Notes
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={2}
-                  placeholder="Tell Amanya about your expected date, custom mould concept, or Kunafa trial requests."
-                  className="w-full p-3 text-sm bg-[#FFFDF9] rounded-xl border border-[#D7BD96]/45 text-[#362016] focus:ring-1 focus:ring-[#885137]"
+                  placeholder="Preferred delivery date, 50-pc Coffee/Coffee Crunch mix preference, or custom gift card request"
+                  className="w-full p-3 text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/45 text-[#21130F]"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="submit"
-                  className="w-full min-h-[48px] py-3.5 px-5 bg-[#4A2C1E] hover:bg-[#7D4C35] text-[#FAF1E6] rounded-xl font-semibold text-xs uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer touch-press"
-                >
-                  <Send className="w-4 h-4 text-[#D7BD96]" />
-                  <span>Prepare Bulk Inquiry</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleEmailInquiry}
-                  className="w-full min-h-[48px] py-3.5 px-5 bg-[#FFFDF9] hover:bg-[#FAF1E6] text-[#4A2C1E] border border-[#D7BD96]/60 rounded-xl font-semibold text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer touch-press"
-                >
-                  <Mail className="w-4 h-4 text-[#7D4C35]" />
-                  <span>Email {businessConfig.ownerName}</span>
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full min-h-[48px] py-3.5 px-5 bg-[#21130F] hover:bg-[#382018] disabled:opacity-60 text-[#FAF5EC] rounded-xl font-semibold text-xs uppercase tracking-wider transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer touch-press"
+              >
+                <Send className="w-4 h-4 text-[#C4A477]" />
+                <span>{submitting ? 'Submitting Enquiry...' : 'Submit Bulk Enquiry'}</span>
+              </button>
             </form>
 
-            {/* Post submission feedback preview */}
             {submittedMessage && (
-              <div className="mt-6 p-4 bg-[#F8EFE4] rounded-xl border border-[#D7BD96]/45 text-xs">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="font-semibold text-emerald-800 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    Inquiry Summary Prepared
+              <div className="mt-6 p-4 bg-[#FAF5EC] rounded-xl border border-[#C4A477]/45 text-xs space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-semibold text-emerald-900 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                    <span>
+                      {ticketId
+                        ? `Enquiry Logged (Ref: ${ticketId})`
+                        : 'Enquiry Summary Prepared'}
+                    </span>
                   </span>
-                  <button
-                    onClick={copyToClipboard}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#D7BD96]/45 rounded-lg text-xs font-semibold text-[#4A2C1E] hover:bg-[#FFF8F0] cursor-pointer touch-press"
-                  >
-                    <Copy className="w-3.5 h-3.5 text-[#7D4C35]" />
-                    <span>Copy Text</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={copyToClipboard}
+                      className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#C4A477]/45 rounded-lg text-xs font-semibold text-[#21130F] cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5 text-[#593829]" />
+                      <span>Copy</span>
+                    </button>
+                    <a
+                      href={whatsappShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>Send via WhatsApp</span>
+                    </a>
+                  </div>
                 </div>
-                <pre className="p-3 bg-white rounded-lg border border-[#D7BD96]/40 font-mono text-[11px] text-[#4A2C1E] whitespace-pre-wrap max-h-40 overflow-y-auto">
+                <pre className="p-3 bg-white rounded-lg border border-[#C4A477]/40 font-mono text-[11px] text-[#382018] whitespace-pre-wrap max-h-44 overflow-y-auto">
                   {submittedMessage}
                 </pre>
               </div>
             )}
           </div>
 
-          {/* Right: Rate Card & Service Capabilities */}
+          {/* Right: Official Verified Pack Pricing Table */}
           <div className="lg:col-span-5 space-y-6">
             <div className="soft-surface-card p-5 sm:p-6 rounded-2xl">
               <div className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-[#7D4C35] mb-2">
-                <Sparkles className="w-4 h-4 text-[#C99C76]" />
-                <span>Official 7-Tier Rate Card</span>
+                <Sparkles className="w-4 h-4 text-[#B98459]" />
+                <span>Verified Studio Price Sheet</span>
               </div>
-              <h3 className="font-serif-luxury font-bold text-2xl text-[#362016] mb-4">
-                Customer vs. Bulk / Retailer Pricing
+              <h3 className="font-serif-luxury font-bold text-2xl text-[#21130F] mb-4">
+                Regular vs. Bulk Pack Rates
               </h3>
 
               <div className="space-y-2.5 text-xs">
-                {[
-                  { tier: 'Coffee Tier (Coffee, Coffee Crunch)', single: '₹15', bulk: '₹12' },
-                  { tier: 'Classic Heritage (Milk Chocolate)', single: '₹15', bulk: '₹12' },
-                  { tier: 'Roasted Dry Fruits (Badam, Pista, Cashew)', single: '₹20', bulk: '₹15' },
-                  { tier: 'Fruit Infusions (Raspberry, Blueberry)', single: '₹25', bulk: '₹20' },
-                  { tier: 'Signature Pastry (Kunafa Collection)', single: '₹30', bulk: '₹25' },
-                  { tier: 'Bespoke 6-Pack (Custom Mould & Recipe)', single: '₹100', bulk: '₹80' },
-                  { tier: 'Curated 12-Box (Celebration Gift Box)', single: '₹240', bulk: '₹180' },
-                ].map((row) => (
-                  <div
-                    key={row.tier}
-                    className="p-3 rounded-xl bg-[#F8EFE4]/90 border border-[#D7BD96]/35 flex items-center justify-between gap-2"
-                  >
-                    <span className="font-semibold text-[#362016]">{row.tier}</span>
-                    <div className="flex items-center gap-2 shrink-0 font-mono">
-                      <span className="text-[#7D4C35] text-[11px]">Single {row.single}</span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-800 text-white font-bold">
-                        Bulk {row.bulk}
-                      </span>
+                {PACK_PRICING_SUMMARY.map((row) => {
+                  const hasBulk = row.bulkPrice.startsWith('₹');
+                  return (
+                    <div
+                      key={row.product}
+                      className="p-3 rounded-xl bg-[#FAF5EC] border border-[#C4A477]/35 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold text-[#21130F] block truncate">
+                          {row.product}
+                        </span>
+                        <span className="text-[11px] text-[#593829]">{row.pack}</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 font-mono">
+                        <span className="text-[#382018] font-semibold">{row.regularPrice}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded font-bold ${
+                            hasBulk
+                              ? 'bg-[#21130F] text-[#FAF5EC]'
+                              : 'bg-[#EFE4D4] text-[#593829]'
+                          }`}
+                        >
+                          {hasBulk ? `Bulk ${row.bulkPrice}` : row.bulkPrice}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
-              <div className="mt-5 pt-4 border-t border-[#D7BD96]/35 space-y-3 text-xs sm:text-sm text-[#4A2C1E]/85 leading-relaxed">
-                <div>
-                  <h4 className="font-semibold text-[#362016] mb-0.5">
-                    • Automatic Bulk Unlock (12+ Pieces)
-                  </h4>
-                  <p className="text-xs">
-                    Orders of 12+ pieces or retailer partnership inquiries automatically qualify for our wholesale Bulk rate across all flavors.
-                  </p>
+              <div className="mt-4 p-3.5 rounded-xl bg-[#FFFDF9] border border-[#C4A477]/45 text-[11px] text-[#382018] space-y-1.5 leading-relaxed">
+                <div className="flex items-center gap-1.5 font-semibold text-[#21130F]">
+                  <Info className="w-3.5 h-3.5 text-[#B98459]" />
+                  <span>Bulk Qualification & Notes</span>
                 </div>
-
-                <div>
-                  <h4 className="font-semibold text-[#362016] mb-0.5">
-                    • Moulds (One-Time Use) & Custom General Recipe
-                  </h4>
-                  <p className="text-xs">
-                    We offer single-run custom moulds for special occasions and custom general recipes adjusted to your preferred roast, nut density, or sweetness.
-                  </p>
-                </div>
+                <p>
+                  {businessConfig.bulkMinPacks
+                    ? `Bulk pack pricing applies automatically on orders of ${businessConfig.bulkMinPacks}+ packs.`
+                    : 'Minimum pack count for bulk pricing is confirmed directly by the studio when you enquire.'}
+                </p>
+                <p>
+                  Coffee Chocolate & Coffee Crunch (Pack of 50) mix/SKU confirmation is finalized
+                  with the chocolatier prior to order confirmation.
+                </p>
               </div>
             </div>
 
-            <div className="p-5 soft-surface-card rounded-2xl text-xs text-[#4A2C1E]">
-              <p className="font-semibold text-[#362016] mb-1">
-                Direct Contact — {businessConfig.ownerName}
+            <div className="p-5 soft-surface-card rounded-2xl text-xs text-[#382018] space-y-2.5">
+              <p className="font-semibold text-[#21130F]">
+                Direct Wholesale Desk — {businessConfig.ownerName}
               </p>
-              <p className="mb-2 text-[#7D4C35]">
-                Reach out directly for wholesale quotations, custom recipe discussions, or tasting samples:
+              <p className="text-[#593829]">
+                Call or WhatsApp directly for immediate bulk availability and delivery scheduling in
+                Visakhapatnam:
               </p>
-              <a
-                href={`mailto:${businessConfig.ownerEmail}`}
-                className="inline-flex items-center gap-2 font-mono font-semibold text-[#4A2C1E] hover:underline"
-              >
-                <Mail className="w-3.5 h-3.5 text-[#7D4C35]" />
-                <span>{businessConfig.ownerEmail}</span>
-              </a>
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                <a
+                  href={`tel:${businessConfig.businessPhone.replace(/\s+/g, '')}`}
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#EFE4D4] text-[#21130F] font-mono font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>{businessConfig.businessPhone}</span>
+                </a>
+                <a
+                  href={businessConfig.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1.5"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp Studio</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>

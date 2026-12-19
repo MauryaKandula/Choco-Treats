@@ -1,115 +1,47 @@
-# Choco by Ammu — Production Deployment, Operations & Compliance Handbook (V1.0)
+# Choco by Ammu — Production Deployment, Security & Compliance Runbook
 
-**Brand:** Choco by Ammu  
-**Owner:** Amanya (`puchakaralaamanya@gmail.com`)  
-**Confirmed Business & WhatsApp Number:** `+91 8121216789` (`https://wa.me/918121216789`)  
-**Official Domain:** `https://chocobyammu.com` (with `www.chocobyammu.com` 301-redirected to `https://chocobyammu.com`)  
-**Primary Market:** Visakhapatnam, Andhra Pradesh, India (INR)
+## 1. Architecture Parity
+- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + Motion (`dist/`).
+- **Shared API Core**: `src/server/coreApi.ts` + `src/server/storage.ts` + `src/server/notifications.ts` + `src/server/crypto.ts`.
+  - **Express Preview (`server.ts`)**: Mounts `handleApiRequest` backed by persistent JSON file storage (`.data/choco-dev-store.json`).
+  - **Cloudflare Pages Functions (`functions/api/[[path]].ts`)**: Mounts the exact same `handleApiRequest` backed by Cloudflare D1 (`DB` binding).
 
----
+## 2. Cloudflare D1 Setup & Migrations
+1. Create the D1 database:
+   ```bash
+   npx wrangler d1 create choco-by-ammu-db
+   ```
+2. Add the returned `database_id` under `[[d1_databases]]` in `wrangler.toml` (never invent or commit placeholder IDs as active).
+3. Apply additive migrations in order:
+   ```bash
+   npx wrangler d1 migrations apply choco-by-ammu-db --remote
+   ```
+   - `migrations/0001_initial_schema.sql`: Base tables (`products`, `orders`, `certificates`, `grievances`, `store_config`, etc.).
+   - `migrations/0002_production_upgrade.sql`: Pack pricing fields, RBAC staff/sessions/invitations/audit logs, verified notification recipients, durable notification outbox, portal alerts, and WhatsApp dedupe/consent tables.
 
-## 1. Launch Status Matrix
+## 3. Secure Owner Provisioning & RBAC (No Default Passwords)
+1. Configure server-only secrets in Cloudflare Pages (**Settings → Variables and Secrets**):
+   - `OWNER_BOOTSTRAP_TOKEN`: Strong random 32+ character secret used once to create the initial Store Owner.
+   - `SESSION_SECRET`: Strong random 64+ character hex string.
+   - `INTERNAL_CRON_SECRET`: Secret bearer token for scheduled notification outbox retries (`POST /api/internal/process-outbox`).
+2. Visit `https://chocobyammu.com/admin`, select **Owner Setup**, enter `OWNER_BOOTSTRAP_TOKEN`, your email, display name, and a strong password (12+ characters).
+3. Immediately scan/copy the one-time **Base32 TOTP Secret** into Google Authenticator / Authy / 1Password and safely store all **8 single-use recovery codes**.
+4. Remove or rotate `OWNER_BOOTSTRAP_TOKEN` after initial setup (bootstrap is also permanently locked server-side once any staff account exists).
+5. To add operational staff, sign in as Owner → **Staff & Sessions** → generate a 48-hour one-time **Manager** invitation token. Managers must enroll mandatory TOTP MFA upon accepting their invite.
 
-| Module / Capability | Status | Notes |
-| :--- | :--- | :--- |
-| Storefront, 7-Tier Pricing, Fuzzy Search, Sorting, Wishlist, Custom Box Builder | **Implemented & Tested** | Fully functional across mobile and desktop |
-| Bespoke Gift Message Card Builder (4 luxury themes, live preview, persisted into orders/WhatsApp/Admin) | **Implemented & Tested** | Included inside checkout Cart Drawer |
-| Authoritative Server-Side Checkout & Pricing Validation (`/api/orders`) | **Implemented & Tested** | Express preview server + Cloudflare Pages Function adapter |
-| Order Tracking (`/track`) + Notify Me Alerts + Enclosed Gift Card Preview | **Implemented & Tested** | Privacy-safe reference lookup |
-| Secure Owner Admin Dashboard (`/admin`) | **Implemented & Tested** | Protected by `scrypt` hashed passcode & HMAC Bearer token; first-run claim flow enabled when `ADMIN_PASSCODE` env var is unset |
-| Cloudflare D1 SQL Schema & Migrations (`/migrations/0001_initial_schema.sql`) | **Implemented (Ready to Apply)** | Run `wrangler d1 migrations apply` after creating your Cloudflare D1 database |
-| 9 Statutory Indian Legal Pages + Live Grievance Redressal Desk (`/legal/*`) | **Implemented & Tested** | Ticket submission & status lookup live |
-| Certifications & Food Safety Transparency Page (`/certifications`) | **Implemented (Pending Owner Upload)** | Zero fabricated certificate numbers; awaiting verified FSSAI PDF & registration ID |
-| Business SMS Notification Adapter (`+918121216789`) | **Development Adapter Active** | Ready for live MSG91 + TRAI DLT credentials |
-| Online Payments (Razorpay UPI / Cards / NetBanking) | **Scaffolded & Safely Gated** | Disabled until Razorpay KYC + live API keys & webhook secret are set |
-| Custom Domain (`chocobyammu.com`) & Cloudflare Edge Security | **Ready for DNS Connection** | Follow Section 2 below |
+## 4. External Integrations & Pre-Launch Safety Flags
+All commercial and live messaging flags default to `false` (`RELEASE_MODE=production_preview`):
+- **Business Email**: Kept hidden publicly until owner confirms spelling and sets `BUSINESS_OWNER_EMAIL` (or updates in `/admin → Settings`).
+- **Transactional Email**: Set `EMAIL_API_KEY`, `EMAIL_FROM`, verify recipient in `/admin → Outbox & Channels`, then enable `ENABLE_LIVE_EMAIL=true`.
+- **Business SMS (India TRAI DLT / MSG91)**: Register Sender ID & DLT templates, set `MSG91_AUTH_KEY`, `MSG91_SENDER_ID`, `MSG91_DLT_ORDER_TEMPLATE_ID`, then enable `ENABLE_LIVE_SMS=true`.
+- **Official WhatsApp Business Cloud API**: Configure Meta webhook pointing to `https://chocobyammu.com/api/webhooks/whatsapp`, set `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, then enable `ENABLE_AUTOMATED_WHATSAPP=true`. Click-to-chat (`https://wa.me/918121216789`) remains available independently.
+- **Razorpay Online Payments**: Complete KYC, set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, then enable `ENABLE_ONLINE_PAYMENTS=true`.
+- **Scheduled Outbox Retries**: Point a Cloudflare Cron Worker (every 2–5 minutes) to `POST https://chocobyammu.com/api/internal/process-outbox` with header `Authorization: Bearer <INTERNAL_CRON_SECRET>`.
 
----
-
-## 2. Cloudflare Pages + D1 Deployment & Custom Domain (`chocobyammu.com`)
-
-### Step 1: Create the Cloudflare D1 Database
-```bash
-npx wrangler login
-npx wrangler d1 create choco-by-ammu-db
-```
-Copy the returned `database_id` into `/wrangler.toml` under `[[d1_databases]]` (uncomment the block and set `binding = "DB"`).
-
-### Step 2: Apply Initial SQL Migration
-```bash
-npx wrangler d1 migrations apply choco-by-ammu-db --remote
-```
-
-### Step 3: Configure Cloudflare Pages Project & Secrets
-In the Cloudflare Dashboard → **Workers & Pages** → **Create** → connect your Git repository:
-- **Build command:** `npm run build`
-- **Build output directory:** `dist`
-- **Node version:** `20`
-
-Add these **Encrypted Environment Variables (Production)** in Cloudflare Pages Settings:
-- `ADMIN_PASSCODE` — Strong owner passphrase (min 12 characters, never committed to Git)
-- `ADMIN_SESSION_SECRET` — Random 64-character hex string (`openssl rand -hex 32`)
-- `BUSINESS_SMS_RECIPIENT` — `+918121216789`
-- `RELEASE_MODE` — `production_preview` initially; switch to `live_commercial` only after FSSAI & owner launch sign-off
-- `ENABLE_LIVE_SMS` — `false` until MSG91 & TRAI DLT templates are approved
-- `ENABLE_ONLINE_PAYMENTS` — `false` until Razorpay KYC is live
-
-### Step 4: Connect `chocobyammu.com` and Redirect `www`
-1. In Cloudflare Pages → **Custom domains** → Add `chocobyammu.com` and `www.chocobyammu.com`.
-2. Ensure SSL/TLS encryption mode is set to **Full (strict)** with **Always Use HTTPS** enabled.
-3. Add a Cloudflare Redirect Rule (or keep `/public/_redirects`):
-   - `https://www.chocobyammu.com/*` → `https://chocobyammu.com/$1` (`301 Permanent Redirect`).
-4. Verify `/public/_headers` is active (`Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
-
----
-
-## 3. Indian Regulatory & Statutory Compliance Register
-
-> **Important:** This register summarizes applicable Indian e-commerce and food-business rules for operational planning. Consult a qualified Chartered Accountant or legal counsel before switching `RELEASE_MODE` to `live_commercial`.
-
-| Compliance Area | Official Authority & Portal | Required Owner Action Before Live Commercial Launch |
-| :--- | :--- | :--- |
-| **Food Safety & Licensing (FSSAI)** | Food Safety and Standards Authority of India — [fssai.gov.in](https://fssai.gov.in) / [foscos.fssai.gov.in](https://foscos.fssai.gov.in) | Obtain FSSAI Basic Registration or State Licence for your Visakhapatnam kitchen; upload the 14-digit licence number and redacted certificate via `/admin` → Certifications. Display the 14-digit FSSAI number on all physical packaging, invoices, and website footer. |
-| **Food Packaging & Allergen Labelling** | FSSAI Packaging & Labelling Regulations — [fssai.gov.in](https://fssai.gov.in) | Confirm net weight, vegetarian green dot symbol, complete ingredients, allergens (milk, tree nuts, wheat/gluten), batch date, best-before date, and storage instructions on every box. |
-| **Consumer Protection (E-Commerce) Rules, 2020** | Ministry of Consumer Affairs — [consumeraffairs.gov.in](https://consumeraffairs.gov.in) | Keep legal entity name, Visakhapatnam operational address, Grievance Officer details, transparent delivery charges, and cancellation/refund rules accurate on `/legal/*`. Acknowledge grievances within 48 hours and resolve within 1 month. |
-| **Digital Personal Data Protection (DPDP Act, 2023)** | Ministry of Electronics & IT — [meity.gov.in](https://meity.gov.in) | Collect only minimal customer order details (name, phone, address, optional email); respond to deletion/correction requests submitted via Grievance Desk or `puchakaralaamanya@gmail.com`. |
-| **Telecom Commercial Communications (TRAI DLT)** | Telecom Regulatory Authority of India — [trai.gov.in](https://trai.gov.in) | Register as a Principal Entity on an Indian DLT portal (e.g., Jio/Airtel/Vilpower) and obtain approved Sender ID + Transactional SMS Template ID before enabling live SMS. |
-| **GST Registration & Threshold Monitoring** | Goods and Services Tax Network — [gst.gov.in](https://gst.gov.in) | Track annual aggregate turnover against statutory thresholds and inter-state supply rules; activate GST invoicing if/when applicable. |
-| **Brand & Trademark Protection** | Controller General of Patents, Designs & Trade Marks — [ipindia.gov.in](https://ipindia.gov.in) | Conduct trademark search and consider filing Class 30 (confectionery/chocolates) for **Choco by Ammu**. |
-
----
-
-## 4. External Integration Onboarding Guides
-
-### A. Business SMS Alerts to `+918121216789` (MSG91 + TRAI DLT)
-1. Complete TRAI DLT Principal Entity registration and register the approved transactional template:
-   > `New Choco by Ammu order: {#var#}. Items: {#var#}. Total: ₹{#var#}. View the secure order dashboard for details.`
-2. Create an account at MSG91 and link your DLT Entity ID, Sender ID (e.g., `CHOCAM`), and Template ID.
-3. Add `MSG91_AUTH_KEY`, `MSG91_SENDER_ID`, `MSG91_TEMPLATE_ID`, and `ENABLE_LIVE_SMS=true` to Cloudflare Pages encrypted secrets.
-4. Until then, the server cleanly logs every order alert in the **SMS Log** tab inside `/admin` marked `development_adapter`.
-
-### B. Online Payments (Razorpay)
-1. Complete Razorpay business KYC with bank account & FSSAI/PAN details.
-2. Add `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and `ENABLE_ONLINE_PAYMENTS=true` to Cloudflare Pages secrets.
-3. Implement signed webhook verification (`X-Razorpay-Signature` via HMAC-SHA256) before marking online orders as `paid`. Until enabled, checkout safely offers **Pay on Delivery / UPI on Confirmation** and **WhatsApp Direct Confirmation**.
-
-### C. Google Drive Catalog & Asset Import Workflow
-1. In `/admin` → **Catalog**, click **Export CSV** to download the current catalog spreadsheet template.
-2. Upload the CSV to Google Drive and edit it in Google Sheets (prices, stock, net weight, allergens, publish state).
-3. Download the updated sheet as `.csv` (or export `.json`) and import it via `/admin` → **Catalog** → **Import CSV / JSON**.
-4. New rows default to `draft` unless `publishState` is explicitly set to `published`, preventing unverified items from going live accidentally.
-
----
-
-## 5. Security, Cost Controls & Rollback Plan
-
-- **Admin Security:** Passcodes are hashed using `scrypt` with random per-record salts. Sessions use HMAC-SHA256 signed Bearer tokens kept exclusively in browser React memory (never persisted in `localStorage`).
-- **Server-Authoritative Pricing:** Client-submitted totals are ignored; the server recalculates every line item, bulk tier, and delivery charge directly from the product catalog.
-- **Cost Controls:** Cloudflare Pages & D1 Free Tiers generously cover boutique traffic (100,000+ daily requests, 5M D1 reads/day). Enable Cloudflare Rate Limiting on `/api/orders` and `/api/admin/login` to prevent abuse.
-- **Rollback Plan:** Every Cloudflare Pages deployment is immutable. To roll back instantly, open **Cloudflare Pages → Deployments**, pick the previous verified deployment, and click **Rollback to this deployment**.
-
----
-
-## 6. Third-Party Open Source Licences
-
-This application uses MIT-licensed open-source packages including React, Vite, Tailwind CSS, Lucide React, Motion (`motion/react`), Express, and Vitest. Full licence texts are preserved in `node_modules`.
+## 5. Pre-Launch Owner Verification Checklist
+- [ ] Confirm whether **Coffee Chocolate & Coffee Crunch (Pack of 50)** is sold as separate SKUs or a mixed 50-piece assortment, then enable `priceConfirmed` in `/admin`.
+- [ ] Confirm bulk minimum pack threshold (`bulkMinPacks`) and Visakhapatnam delivery fees (`localDeliveryFee` / `freeDeliveryThreshold`) in `/admin`.
+- [ ] Confirm official business email address (`BUSINESS_OWNER_EMAIL`).
+- [ ] Upload verified FSSAI registration details in `/admin → Settings & Certs` before enabling `ENABLE_PUBLIC_CERTIFICATES=true`.
+- [ ] Verify final ingredient, allergen, net weight, and shelf-life labels per SKU.
+- [ ] Switch `RELEASE_MODE=live_commercial` and `ENABLE_COMMERCIAL_ORDERING=true` when ready to accept live orders.

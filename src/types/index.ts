@@ -1,8 +1,11 @@
 export type ChocolateCategory =
   | 'all'
-  | 'classic'
-  | 'coffee'
+  | 'berries'
   | 'nuts'
+  | 'white'
+  | 'lollipops'
+  | 'coffee'
+  | 'classic'
   | 'fruits'
   | 'kunafa'
   | 'gifts'
@@ -10,20 +13,39 @@ export type ChocolateCategory =
 
 export type PricingTier = 'customer' | 'bulk';
 
-export type ReleaseMode = 'development' | 'production_preview' | 'commercial_production';
+export type ReleaseMode = 'development' | 'production_preview' | 'live_commercial';
 
 export type OrderStatusStage =
-  | 'Pending Confirmation'
-  | 'Placed'
+  | 'Pending'
   | 'Confirmed'
-  | 'Tempering'
-  | 'Packaging'
-  | 'Ready for Pickup'
+  | 'Preparing'
+  | 'Ready'
   | 'Out for Delivery'
   | 'Delivered'
-  | 'Cancelled';
+  | 'Cancelled'
+  | 'Refunded';
 
-export type GiftCardTheme = 'ivory-linen' | 'cocoa-gold' | 'champagne-embossed' | 'rose-velvet';
+export type PaymentStatus =
+  | 'pending'
+  | 'awaiting_payment'
+  | 'awaiting_verification'
+  | 'paid'
+  | 'failed'
+  | 'refund_pending'
+  | 'refunded';
+
+export type PaymentMethod =
+  | 'pay_on_delivery'
+  | 'upi_on_confirmation'
+  | 'whatsapp_direct'
+  | 'whatsapp_confirm'
+  | 'razorpay_online';
+
+export type GiftCardTheme =
+  | 'ivory-linen'
+  | 'cocoa-gold'
+  | 'champagne-embossed'
+  | 'rose-velvet';
 
 export interface GiftMessageCard {
   enabled: boolean;
@@ -44,10 +66,24 @@ export interface OrderEmailNotification {
 }
 
 export interface OrderAuditEvent {
+  id?: string;
   timestamp: string;
   status: OrderStatusStage;
   note: string;
-  actor: 'customer' | 'owner' | 'system';
+  actor: string;
+  actorEmail?: string;
+}
+
+export interface TrackedOrderItem {
+  productId?: string;
+  sku?: string;
+  name: string;
+  packSize?: number;
+  packLabel?: string;
+  quantity: number;
+  unitPrice: number;
+  selectedWrapper?: string;
+  customizationNotes?: string;
 }
 
 export interface TrackedOrder {
@@ -55,6 +91,7 @@ export interface TrackedOrder {
   trackingToken?: string;
   customerName: string;
   phone: string;
+  phoneLast4?: string;
   customerEmail?: string;
   fulfillmentType: 'delivery' | 'pickup';
   locality: string;
@@ -68,24 +105,25 @@ export interface TrackedOrder {
   grandTotal: number;
   savings: number;
   wrapperPreference: string;
-  paymentMethod: 'whatsapp_confirm' | 'upi_on_delivery' | 'cash_on_pickup' | 'razorpay';
-  paymentStatus: 'pending' | 'awaiting_payment' | 'paid' | 'refund_pending' | 'refunded';
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   notes?: string;
   giftCard?: GiftMessageCard;
+  items: TrackedOrderItem[];
   currentStage: OrderStatusStage;
   batchNote: string;
+  assignedTo?: string;
   notificationEmail?: string;
   notificationHistory?: OrderEmailNotification[];
+  auditLog?: OrderAuditEvent[];
   auditHistory?: OrderAuditEvent[];
-  items: {
-    productId?: string;
-    sku?: string;
-    name: string;
-    quantity: number;
-    unitPrice: number;
-    selectedWrapper?: string;
-    customizationNotes?: string;
-  }[];
+  paymentReference?: string;
+  cancellationReason?: string;
+  refundReference?: string;
+  refundReason?: string;
+  refundedAt?: string;
 }
 
 export interface ChocolateProduct {
@@ -93,15 +131,20 @@ export interface ChocolateProduct {
   sku: string;
   name: string;
   slug: string;
-  category: 'classic' | 'coffee' | 'nuts' | 'fruits' | 'kunafa' | 'gifts' | 'experimental';
+  category: Exclude<ChocolateCategory, 'all'>;
   tierLabel?: string;
   shortDescription: string;
   detailedDescription: string;
   image: string;
   galleryImages?: string[];
   imageAlt: string;
+  packSize: number;
+  packLabel: string;
   customerPrice: number;
-  bulkRetailPrice: number;
+  bulkRetailPrice: number | null;
+  bulkPriceUnspecified?: boolean;
+  requiresClarification?: boolean;
+  clarificationNote?: string;
   tentativeMrp?: number;
   tentativeRetailPrice?: number;
   priceConfirmed: boolean;
@@ -119,6 +162,7 @@ export interface ChocolateProduct {
   shelfLife: string;
   storageInstructions: string;
   stockQuantity: number;
+  lowStockThreshold?: number;
   minOrderQuantity: number;
   leadTimeHours: number;
   weightEstimate?: string;
@@ -126,7 +170,7 @@ export interface ChocolateProduct {
   featured: boolean;
   isExperimental: boolean;
   isActive: boolean;
-  publishState: 'published' | 'draft';
+  publishState: 'published' | 'draft' | 'archived';
   seoTitle?: string;
   seoDescription?: string;
 }
@@ -135,22 +179,21 @@ export interface CartItem {
   cartItemKey?: string;
   product: ChocolateProduct;
   quantity: number;
-  customizationNotes?: string;
   selectedWrapper?: string;
-  orderTier?: PricingTier;
+  customizationNotes?: string;
 }
 
 export interface CustomBoxOrder {
   occasion: string;
-  boxSize: number; // 6, 12, 24
-  selectedFlavors: { [flavorId: string]: number };
+  boxSize: number;
+  selectedFlavors: { [productId: string]: number };
+  selectedPacks?: { [productId: string]: number };
   wrapperStyle: string;
-  ribbonColor?: string;
   mouldPreference?: string;
   recipePreference?: string;
   customText: string;
-  desiredDate?: string;
-  specialInstructions?: string;
+  desiredDate: string;
+  specialInstructions: string;
   requiresQuotation?: boolean;
 }
 
@@ -161,11 +204,11 @@ export interface CertificateRecord {
   registrationNumber: string;
   issueDate: string;
   expiryDate: string;
-  verificationUrl: string;
+  verificationUrl?: string;
   verificationStatus: 'pending_upload' | 'pending_verification' | 'verified';
   publicDocumentUrl?: string;
   redactedForPublic: boolean;
-  renewalNote: string;
+  renewalNote?: string;
 }
 
 export interface GrievanceRecord {
@@ -174,22 +217,108 @@ export interface GrievanceRecord {
   email: string;
   phone: string;
   orderId?: string;
-  category: 'order_quality' | 'delivery' | 'refund' | 'privacy_dpdp' | 'allergen_safety' | 'other';
+  category: 'order_issue' | 'quality_food_safety' | 'delivery' | 'privacy_data' | 'bulk_enquiry' | 'other';
   description: string;
   status: 'open' | 'under_review' | 'resolved';
   createdAt: string;
+  updatedAt?: string;
   resolutionNote?: string;
 }
 
+export type NotificationChannel = 'portal' | 'email' | 'sms' | 'whatsapp' | 'push';
+
 export interface NotificationLogRecord {
   id: string;
-  channel: 'sms' | 'email' | 'whatsapp';
+  idempotencyKey?: string;
+  channel: NotificationChannel;
   recipient: string;
   orderId: string;
-  event: string;
+  event?: string;
   body: string;
   provider: string;
-  deliveryStatus: 'simulated_dev' | 'queued' | 'sent' | 'failed';
+  providerReference?: string;
+  deliveryStatus:
+    | 'pending'
+    | 'queued'
+    | 'retrying'
+    | 'delivered'
+    | 'sent'
+    | 'failed'
+    | 'disabled'
+    | 'disabled_by_flag'
+    | 'simulated_dev'
+    | 'dead_letter';
+  attempts: number;
+  maxAttempts: number;
+  nextRetryAt?: string;
+  lastError?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface NotificationRecipient {
+  id: string;
+  staffUserId?: string;
+  label: string;
+  channel: NotificationChannel;
+  destination: string;
+  verified: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface PortalNotification {
+  id: string;
+  orderId?: string;
+  title: string;
+  message: string;
+  severity: 'info' | 'warning' | 'urgent' | 'order';
+  isRead: boolean;
+  read?: boolean;
+  createdAt: string;
+}
+
+export type StaffRole = 'owner' | 'manager';
+
+export interface StaffUser {
+  id: string;
+  email: string;
+  displayName: string;
+  name?: string;
+  role: StaffRole;
+  phone?: string;
+  mfaEnabled: boolean;
+  isActive: boolean;
+  active?: boolean;
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export interface StaffInvitation {
+  id: string;
+  email: string;
+  name?: string;
+  role: StaffRole;
+  invitedBy: string;
+  createdBy?: string;
+  expiresAt: string;
+  acceptedAt?: string;
+  createdAt: string;
+}
+
+export interface AdminAuditLog {
+  id: string;
+  actorUserId?: string;
+  actorId?: string;
+  actorEmail: string;
+  actorRole: StaffRole | 'system';
+  action: string;
+  targetType: string;
+  targetId?: string;
+  metadata?: Record<string, unknown>;
+  summary?: string;
+  ipAddress?: string;
+  ip?: string;
   createdAt: string;
 }
 
@@ -197,6 +326,7 @@ export interface FeatureFlags {
   enableCommercialOrdering: boolean;
   enableOnlinePayments: boolean;
   enableLiveSms: boolean;
+  enableLiveEmail: boolean;
   enableAutomatedWhatsApp: boolean;
   enablePublicCertificates: boolean;
   enableExperimentalProducts: boolean;
@@ -209,24 +339,23 @@ export interface BusinessConfig {
   domain: string;
   ownerName: string;
   ownerEmail: string;
+  emailConfirmed: boolean;
   businessPhone: string;
   whatsappNumber: string;
   whatsappUrl: string;
   showConfirmedPrices: boolean;
-  customerPiecePrice: number;
-  bulkPiecePrice: number;
-  bulkThresholdPieces: number;
-  localDeliveryFee: number;
-  freeDeliveryThreshold: number;
+  bulkMinPacks: number | null;
+  localDeliveryFee: number | null;
+  freeDeliveryThreshold: number | null;
   serviceableCity: string;
   serviceablePincodes: string[];
-  allowExperimentalLabInquiry: boolean;
   currencySymbol: string;
   releaseMode: ReleaseMode;
   featureFlags: FeatureFlags;
   openingHours: string;
   dailyCapacityUnits: number;
   holidayNotice?: string;
+  turnstileSiteKey?: string;
 }
 
 export type LegalPolicySlug =

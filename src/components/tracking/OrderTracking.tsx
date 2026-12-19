@@ -1,189 +1,191 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search,
   CheckCircle2,
-  Flame,
-  Gift,
-  Truck,
-  Sparkles,
-  RefreshCw,
-  MapPin,
   Clock,
-  Phone,
+  Flame,
+  Package,
+  Truck,
   ShoppingBag,
   ArrowRight,
   Bell,
   Mail,
   Check,
   BellOff,
+  Lock,
+  MapPin,
+  Gift,
+  Phone,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { OrderStatusStage, TrackedOrder } from '../../types/index.ts';
-import { GIFT_CARD_THEMES } from '../../utils/commerce.ts';
+import { GIFT_CARD_THEMES, ORDER_STAGE_FLOW } from '../../utils/commerce.ts';
 
-interface Props {
-  embedded?: boolean;
-}
-
-const STAGES: {
+const STAGE_META: {
   id: OrderStatusStage;
   label: string;
   subtitle: string;
-  detail: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  {
-    id: 'Placed',
-    label: 'Placed',
-    subtitle: 'Order Confirmed',
-    detail: 'Recipe & flavour mix verified and queued for fresh batch scheduling.',
-    icon: CheckCircle2,
-  },
-  {
-    id: 'Tempering',
-    label: 'Tempering',
-    subtitle: 'Small-Batch Kitchen Run',
-    detail: 'Hand-tempering cocoa butter & roasted ingredients at 31.5°C for a glossy snap.',
-    icon: Flame,
-  },
-  {
-    id: 'Packaging',
-    label: 'Packaging',
-    subtitle: 'Foil, Ribbon & Gift Card',
-    detail: 'Pieces are hand-wrapped in metallic foil with satin ribbons and your bespoke gift card.',
-    icon: Gift,
-  },
-  {
-    id: 'Out for Delivery',
-    label: 'Out for Delivery',
-    subtitle: 'Insulated Local Dispatch',
-    detail: 'Packed with a cool-gel pouch for Visakhapatnam delivery or ready for studio pickup.',
-    icon: Truck,
-  },
+  { id: 'Pending', label: 'Pending', subtitle: 'Awaiting Confirmation', icon: Clock },
+  { id: 'Confirmed', label: 'Confirmed', subtitle: 'Scheduled for Batch', icon: CheckCircle2 },
+  { id: 'Preparing', label: 'Preparing', subtitle: 'Hand-Tempered & Moulded', icon: Flame },
+  { id: 'Ready', label: 'Ready', subtitle: 'Packed & Sealed', icon: Package },
+  { id: 'Out for Delivery', label: 'Out for Delivery', subtitle: 'Local Dispatch', icon: Truck },
+  { id: 'Delivered', label: 'Delivered', subtitle: 'Completed', icon: Check },
 ];
 
-function resolveStageIndex(stage: OrderStatusStage): number {
-  if (stage === 'Pending Confirmation' || stage === 'Placed' || stage === 'Confirmed') return 0;
-  if (stage === 'Tempering') return 1;
-  if (stage === 'Packaging' || stage === 'Ready for Pickup') return 2;
-  if (stage === 'Out for Delivery' || stage === 'Delivered') return 3;
-  return 0;
-}
+export const OrderTracking: React.FC = () => {
+  const { recentOrderRef, businessConfig, setActiveTab, showToast } = useApp();
 
-export const OrderTracking: React.FC<Props> = ({ embedded = false }) => {
-  const {
-    trackedOrders,
-    activeTrackingOrderId,
-    setActiveTrackingOrderId,
-    advanceOrderStage,
-    subscribeOrderEmail,
-    unsubscribeOrderEmail,
-    businessConfig,
-    setActiveTab,
-  } = useApp();
+  const [orderIdInput, setOrderIdInput] = useState(recentOrderRef?.orderId || '');
+  const [phoneLast4Input, setPhoneLast4Input] = useState(recentOrderRef?.phoneLast4 || '');
+  const [verifiedToken, setVerifiedToken] = useState(recentOrderRef?.trackingToken || '');
 
-  const [queryId, setQueryId] = useState(activeTrackingOrderId || 'CBA-1024');
   const [isLoading, setIsLoading] = useState(false);
   const [matchedOrder, setMatchedOrder] = useState<TrackedOrder | null>(null);
-  const [notFoundId, setNotFoundId] = useState<string | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
 
   const [notifyEmailInput, setNotifyEmailInput] = useState('');
-  const [notifyEmailError, setNotifyEmailError] = useState<string | null>(null);
-  const [isEditingEmail, setIsEditingEmail] = useState(false);
+  const [notifyError, setNotifyError] = useState<string | null>(null);
+  const [notifyBusy, setNotifyBusy] = useState(false);
 
-  useEffect(() => {
-    const targetId = matchedOrder?.orderId || activeTrackingOrderId;
-    if (targetId) {
-      const found = trackedOrders.find(
-        (o) => o.orderId.toUpperCase() === targetId.toUpperCase()
-      );
-      if (found) {
-        setMatchedOrder(found);
-        setNotFoundId(null);
+  const performVerifiedLookup = useCallback(
+    async (orderId: string, phoneLast4: string, trackingToken?: string) => {
+      const cleanId = orderId.trim().replace(/^#/, '').toUpperCase();
+      const cleanLast4 = phoneLast4.replace(/\D/g, '').slice(-4);
+      if (!cleanId) {
+        setLookupError('Please enter your Order Reference.');
+        return;
       }
-    }
-  }, [activeTrackingOrderId, trackedOrders, matchedOrder?.orderId]);
+      if (!trackingToken && cleanLast4.length !== 4) {
+        setLookupError('Enter the last 4 digits of the mobile number used when placing this order.');
+        return;
+      }
 
-  useEffect(() => {
-    if (matchedOrder) {
-      setNotifyEmailInput(matchedOrder.notificationEmail || '');
-      setNotifyEmailError(null);
-      setIsEditingEmail(false);
-    }
-  }, [matchedOrder?.orderId, matchedOrder?.notificationEmail]);
+      setIsLoading(true);
+      setLookupError(null);
 
-  useEffect(() => {
-    const found =
-      trackedOrders.find((o) => o.orderId.toUpperCase() === queryId.trim().toUpperCase()) ||
-      trackedOrders[0];
-    if (found && !matchedOrder) {
-      setMatchedOrder(found);
-    }
-  }, [trackedOrders, queryId, matchedOrder]);
-
-  const performLookup = async (rawInput: string) => {
-    const normalized = rawInput.trim().replace(/^#/, '').toUpperCase();
-    if (!normalized) return;
-
-    setQueryId(normalized);
-    setIsLoading(true);
-    setNotFoundId(null);
-
-    try {
-      const res = await fetch(`/api/orders/track?orderId=${encodeURIComponent(normalized)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.order) {
-          setMatchedOrder(data.order);
-          setActiveTrackingOrderId(data.order.orderId);
-          setIsLoading(false);
+      try {
+        const res = await fetch('/api/orders/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: cleanId,
+            phoneLast4: cleanLast4 || undefined,
+            trackingToken: trackingToken || undefined,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.order) {
+          setMatchedOrder(null);
+          setLookupError(
+            data?.error || 'We could not verify an order with that reference and phone number.'
+          );
           return;
         }
+        setMatchedOrder(data.order);
+        setNotifyEmailInput(data.order.notificationEmail || '');
+      } catch {
+        setMatchedOrder(null);
+        setLookupError('Unable to reach the order tracking service. Please try again.');
+      } finally {
+        setIsLoading(false);
       }
-    } catch {
-      // Fallback to local state if offline/static preview
-    }
+    },
+    []
+  );
 
-    const foundLocal = trackedOrders.find(
-      (o) =>
-        o.orderId.toUpperCase() === normalized ||
-        o.orderId.toUpperCase() === `CBA-${normalized}`
-    );
-    setIsLoading(false);
-    if (foundLocal) {
-      setMatchedOrder(foundLocal);
-      setActiveTrackingOrderId(foundLocal.orderId);
-    } else {
-      setMatchedOrder(null);
-      setNotFoundId(rawInput.trim());
+  // Automatically load the customer's own recently placed order from sessionStorage
+  useEffect(() => {
+    if (recentOrderRef?.orderId && (recentOrderRef.trackingToken || recentOrderRef.phoneLast4)) {
+      setOrderIdInput(recentOrderRef.orderId);
+      setPhoneLast4Input(recentOrderRef.phoneLast4 || '');
+      setVerifiedToken(recentOrderRef.trackingToken || '');
+      performVerifiedLookup(
+        recentOrderRef.orderId,
+        recentOrderRef.phoneLast4 || '',
+        recentOrderRef.trackingToken
+      );
     }
-  };
+  }, [recentOrderRef, performVerifiedLookup]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    performLookup(queryId);
+    performVerifiedLookup(orderIdInput, phoneLast4Input, '');
   };
 
-  const handleNotifySubmit = (e: React.FormEvent) => {
+  const handleNotifySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!matchedOrder) return;
-
-    const trimmed = notifyEmailInput.trim();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!trimmed || !emailRegex.test(trimmed)) {
-      setNotifyEmailError('Please enter a valid email address (e.g. name@example.com).');
+    const cleanEmail = notifyEmailInput.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setNotifyError('Please enter a valid email address.');
       return;
     }
 
-    setNotifyEmailError(null);
-    subscribeOrderEmail(matchedOrder.orderId, trimmed);
-    setIsEditingEmail(false);
+    setNotifyBusy(true);
+    setNotifyError(null);
+    try {
+      const res = await fetch('/api/orders/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: matchedOrder.orderId,
+          phoneLast4: phoneLast4Input.replace(/\D/g, '').slice(-4),
+          trackingToken: verifiedToken || undefined,
+          email: cleanEmail,
+          action: 'subscribe',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNotifyError(data?.error || 'Could not enable email updates.');
+        return;
+      }
+      setMatchedOrder(data.order);
+      showToast(`Status updates enabled for ${cleanEmail}`);
+    } finally {
+      setNotifyBusy(false);
+    }
   };
 
-  const currentStageIndex = matchedOrder ? resolveStageIndex(matchedOrder.currentStage) : 0;
+  const handleUnsubscribe = async () => {
+    if (!matchedOrder) return;
+    setNotifyBusy(true);
+    try {
+      const res = await fetch('/api/orders/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: matchedOrder.orderId,
+          phoneLast4: phoneLast4Input.replace(/\D/g, '').slice(-4),
+          trackingToken: verifiedToken || undefined,
+          action: 'unsubscribe',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.order) {
+        setMatchedOrder(data.order);
+        showToast('Email notifications paused.');
+      }
+    } finally {
+      setNotifyBusy(false);
+    }
+  };
+
+  const isTerminalCancelled =
+    matchedOrder?.currentStage === 'Cancelled' || matchedOrder?.currentStage === 'Refunded';
+  const currentStageIndex = matchedOrder
+    ? Math.max(0, ORDER_STAGE_FLOW.indexOf(matchedOrder.currentStage))
+    : 0;
   const progressPercent = matchedOrder
-    ? Math.round(((currentStageIndex + 1) / STAGES.length) * 100)
+    ? isTerminalCancelled
+      ? 100
+      : Math.round(((currentStageIndex + 1) / ORDER_STAGE_FLOW.length) * 100)
     : 0;
 
   const matchedCardTheme = matchedOrder?.giftCard?.enabled
@@ -191,93 +193,85 @@ export const OrderTracking: React.FC<Props> = ({ embedded = false }) => {
     : null;
 
   return (
-    <section
-      id="order-tracking-section"
-      className={`relative ${
-        embedded ? 'py-14 sm:py-20 border-b border-[#C4A477]/30' : 'py-10 sm:py-16'
-      } overflow-hidden`}
-    >
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Header */}
+    <section className="py-10 sm:py-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
           <div>
-            <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-[#593829] font-semibold mb-2">
-              <span>Choco by Ammu</span>
-              <span aria-hidden="true">·</span>
-              <span>Order Status & Live Updates</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-bold font-serif-luxury text-[#21130F] tracking-tight">
+            <p className="text-xs uppercase tracking-[0.2em] text-[#593829] font-semibold mb-2">
+              Verified Order Status
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-bold font-serif-luxury text-[#21130F] tracking-tight">
               Track Your Chocolate Order
-            </h2>
+            </h1>
             <p className="mt-2 text-sm sm:text-base text-[#382018]/80 max-w-2xl">
-              Enter your Order ID (e.g. <strong className="font-mono text-[#21130F]">CBA-1024</strong>)
-              to view kitchen progress across <strong>Placed</strong>, <strong>Tempering</strong>,{' '}
-              <strong>Packaging</strong>, and <strong>Out for Delivery</strong>.
+              Enter your Order Reference and the last 4 digits of the phone number used at checkout
+              to securely view your order timeline.
             </p>
           </div>
 
-          {!embedded && (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('shop');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#382018] hover:bg-[#593829] text-[#FAF5EC] text-xs font-semibold inline-flex items-center gap-2 self-start md:self-auto cursor-pointer"
-            >
-              <ShoppingBag className="w-4 h-4 text-[#C4A477]" />
-              <span>Order More Chocolates</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('shop');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] text-xs font-semibold inline-flex items-center gap-2 self-start md:self-auto cursor-pointer"
+          >
+            <ShoppingBag className="w-4 h-4 text-[#C4A477]" />
+            <span>Shop Chocolates</span>
+          </button>
         </div>
 
-        {/* Main Card */}
-        <div className="soft-surface-card rounded-3xl p-5 sm:p-8 border border-[#C4A477]/50 shadow-md space-y-6">
-          {/* Search + Sample IDs */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#C4A477]/35">
-            <form onSubmit={handleSearchSubmit} className="flex items-center gap-2.5 flex-1 max-w-md">
-              <div className="relative flex-1">
+        <div className="bg-[#FFFDF9] rounded-3xl p-5 sm:p-8 border border-[#C4A477]/50 shadow-sm space-y-6">
+          {/* Verified Lookup Form */}
+          <form
+            onSubmit={handleSearchSubmit}
+            className="grid grid-cols-1 md:grid-cols-12 gap-3 pb-6 border-b border-[#C4A477]/35"
+          >
+            <div className="md:col-span-6">
+              <label className="block text-xs font-semibold text-[#382018] mb-1">
+                Order Reference
+              </label>
+              <div className="relative">
                 <Search className="w-4 h-4 text-[#593829] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  value={queryId}
-                  onChange={(e) => setQueryId(e.target.value)}
-                  placeholder="Enter Order ID (e.g. CBA-1024)"
-                  aria-label="Enter Order ID to track status"
-                  className="w-full min-h-[46px] pl-10 pr-4 py-2.5 text-sm font-mono font-semibold uppercase bg-white rounded-xl border border-[#C4A477]/60 text-[#21130F]"
+                  value={orderIdInput}
+                  onChange={(e) => setOrderIdInput(e.target.value)}
+                  placeholder="e.g. CBA-261219-A1B2C3"
+                  className="w-full min-h-[46px] pl-10 pr-3.5 py-2 text-sm font-mono uppercase bg-white rounded-xl border border-[#C4A477]/60 text-[#21130F]"
                 />
               </div>
+            </div>
+
+            <div className="md:col-span-4">
+              <label className="block text-xs font-semibold text-[#382018] mb-1">
+                Phone Verification (Last 4 Digits)
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#593829] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={phoneLast4Input}
+                  onChange={(e) => setPhoneLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="e.g. 6789"
+                  className="w-full min-h-[46px] pl-10 pr-3.5 py-2 text-sm font-mono bg-white rounded-xl border border-[#C4A477]/60 text-[#21130F]"
+                />
+              </div>
+            </div>
+
+            <div className="md:col-span-2 flex items-end">
               <button
                 type="submit"
-                className="min-h-[46px] px-5 py-2.5 bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] rounded-xl text-xs font-semibold uppercase tracking-wider cursor-pointer shrink-0"
+                disabled={isLoading}
+                className="w-full min-h-[46px] px-4 py-2 bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] rounded-xl text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-60"
               >
-                Track
+                {isLoading ? 'Checking…' : 'Track'}
               </button>
-            </form>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#593829]">
-                Recent / Sample IDs:
-              </span>
-              {trackedOrders.slice(0, 4).map((ord) => {
-                const isSelected = matchedOrder?.orderId === ord.orderId;
-                return (
-                  <button
-                    key={ord.orderId}
-                    type="button"
-                    onClick={() => performLookup(ord.orderId)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-xl font-mono text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                      isSelected
-                        ? 'bg-[#21130F] text-[#FAF5EC] border-[#21130F]'
-                        : 'bg-[#FFFDF9] text-[#382018] border-[#C4A477]/50 hover:bg-[#EFE4D4]'
-                    }`}
-                  >
-                    <span>{ord.orderId}</span>
-                  </button>
-                );
-              })}
             </div>
-          </div>
+          </form>
 
           <AnimatePresence mode="wait">
             {isLoading ? (
@@ -286,55 +280,67 @@ export const OrderTracking: React.FC<Props> = ({ embedded = false }) => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="py-12 flex flex-col items-center justify-center text-center gap-3"
+                className="py-12 flex flex-col items-center justify-center gap-3 text-center"
               >
-                <RefreshCw className="w-6 h-6 text-[#593829] animate-spin" />
+                <Loader2 className="w-6 h-6 text-[#593829] animate-spin" />
                 <p className="text-xs font-semibold uppercase tracking-widest text-[#593829]">
-                  Checking live batch status for {queryId}...
+                  Verifying order details…
                 </p>
               </motion.div>
-            ) : notFoundId ? (
+            ) : lookupError ? (
               <motion.div
-                key="not-found"
-                initial={{ opacity: 0, y: 8 }}
+                key="error"
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="py-10 text-center space-y-2 bg-[#FFFDF9] rounded-2xl p-6 border border-[#C4A477]/40"
+                role="alert"
+                className="p-5 rounded-2xl bg-[#FAF5EC] border border-[#B98459]/60 flex items-start gap-3 text-sm text-[#382018]"
               >
-                <p className="text-lg font-serif-luxury font-bold text-[#21130F]">
-                  No order found with ID “{notFoundId}”
-                </p>
-                <p className="text-xs text-[#593829] max-w-md mx-auto">
-                  Double-check your Order ID (e.g. <strong className="font-mono">CBA-1024</strong>) or
-                  contact Choco by Ammu on WhatsApp at {businessConfig.businessPhone}.
-                </p>
+                <AlertCircle className="w-5 h-5 text-[#885137] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-[#21130F]">{lookupError}</p>
+                  <p className="text-xs text-[#593829] mt-1">
+                    Need help finding your reference? Message us on WhatsApp at{' '}
+                    <a
+                      href={businessConfig.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#21130F] underline"
+                    >
+                      {businessConfig.businessPhone}
+                    </a>
+                    .
+                  </p>
+                </div>
               </motion.div>
             ) : matchedOrder ? (
               <motion.div
-                key={matchedOrder.orderId + matchedOrder.currentStage}
+                key={matchedOrder.orderId}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                 className="space-y-6"
               >
-                {/* Summary Header */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFDF9] border border-[#C4A477]/45 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                {/* Order Summary Banner */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF5EC] border border-[#C4A477]/45 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2.5 flex-wrap">
                       <span className="font-mono text-lg sm:text-xl font-bold text-[#21130F]">
-                        #{matchedOrder.orderId}
+                        {matchedOrder.orderId}
                       </span>
-                      <span className="text-xs font-semibold text-emerald-900">
-                        · {matchedOrder.currentStage}
-                      </span>
-                      <span className="text-xs text-[#593829]">
-                        · {matchedOrder.pricingTier === 'bulk' ? 'Bulk Rate' : 'Individual Rate'}
+                      <span
+                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-md ${
+                          isTerminalCancelled
+                            ? 'bg-rose-100 text-rose-900'
+                            : 'bg-emerald-100 text-emerald-900'
+                        }`}
+                      >
+                        {matchedOrder.currentStage}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#382018]/85">
                       <span>
-                        Customer: <strong className="text-[#21130F]">{matchedOrder.customerName}</strong>
+                        Customer: <strong>{matchedOrder.customerName}</strong>
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5 text-[#593829]" />
@@ -342,101 +348,93 @@ export const OrderTracking: React.FC<Props> = ({ embedded = false }) => {
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-[#593829]" />
-                        {matchedOrder.createdAt}
+                        {new Date(matchedOrder.createdAt).toLocaleString()}
                       </span>
                     </div>
                   </div>
 
-                  {businessConfig.releaseMode === 'development' && (
-                    <button
-                      type="button"
-                      onClick={() => advanceOrderStage(matchedOrder.orderId)}
-                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#EFE4D4] hover:bg-[#E4D3BC] text-[#21130F] text-xs font-semibold inline-flex items-center gap-2 border border-[#C4A477]/50 cursor-pointer self-start md:self-center"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 text-[#593829]" />
-                      <span>Simulate Next Stage →</span>
-                    </button>
-                  )}
+                  <div className="text-left md:text-right">
+                    <span className="text-[11px] uppercase tracking-wider text-[#593829] block">
+                      Total
+                    </span>
+                    <span className="text-xl font-bold font-mono text-[#21130F] tabular-nums">
+                      {businessConfig.currencySymbol}
+                      {matchedOrder.grandTotal}
+                    </span>
+                  </div>
                 </div>
 
-                {/* 4-Stage Visual Status Timeline */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs text-[#593829] px-1">
-                    <span className="font-bold uppercase tracking-wider">
-                      4-Stage Artisan Fulfilment Timeline
-                    </span>
-                    <span className="font-mono font-bold text-[#21130F] tabular-nums">
-                      Stage {currentStageIndex + 1} of {STAGES.length} ({progressPercent}%)
-                    </span>
+                {/* Status Timeline */}
+                {isTerminalCancelled ? (
+                  <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-950 space-y-1">
+                    <p className="font-bold">Order Status: {matchedOrder.currentStage}</p>
+                    <p className="text-xs">{matchedOrder.batchNote}</p>
+                    {matchedOrder.refundReason && (
+                      <p className="text-xs">Refund Note: {matchedOrder.refundReason}</p>
+                    )}
                   </div>
-
-                  <div className="w-full h-2 bg-[#EFE4D4] rounded-full overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${progressPercent}%` }}
-                      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                      className="h-full bg-gradient-to-r from-[#593829] via-[#382018] to-emerald-700 rounded-full"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-2">
-                    {STAGES.map((stage, idx) => {
-                      const Icon = stage.icon;
-                      const isCompleted = idx < currentStageIndex;
-                      const isCurrent = idx === currentStageIndex;
-
-                      return (
-                        <div
-                          key={stage.id}
-                          className={`p-4 rounded-2xl border transition-all ${
-                            isCurrent
-                              ? 'bg-[#21130F] text-[#FAF5EC] border-[#21130F] shadow-md'
-                              : isCompleted
-                              ? 'bg-[#FFFDF9] text-[#21130F] border-emerald-700/40'
-                              : 'bg-[#FAF5EC]/70 text-[#382018]/60 border-[#C4A477]/35'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between mb-3">
-                            <div
-                              className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                                isCurrent
-                                  ? 'bg-[#C4A477] text-[#21130F]'
-                                  : isCompleted
-                                  ? 'bg-emerald-100 text-emerald-900'
-                                  : 'bg-[#EFE4D4] text-[#593829]'
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-xs text-[#593829] px-1">
+                      <span className="font-bold uppercase tracking-wider">Fulfilment Progress</span>
+                      <span className="font-mono font-bold text-[#21130F] tabular-nums">
+                        Stage {currentStageIndex + 1} of {STAGE_META.length} ({progressPercent}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-[#EFE4D4] rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-[#21130F] rounded-full transition-all duration-300"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2">
+                      {STAGE_META.map((stage, idx) => {
+                        const Icon = stage.icon;
+                        const isCompleted = idx < currentStageIndex;
+                        const isCurrent = idx === currentStageIndex;
+                        return (
+                          <div
+                            key={stage.id}
+                            className={`p-3.5 rounded-2xl border ${
+                              isCurrent
+                                ? 'bg-[#21130F] text-[#FAF5EC] border-[#21130F]'
+                                : isCompleted
+                                ? 'bg-[#FFFDF9] text-[#21130F] border-emerald-700/40'
+                                : 'bg-[#FAF5EC]/70 text-[#382018]/60 border-[#C4A477]/35'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <Icon
+                                className={`w-4 h-4 ${
+                                  isCurrent
+                                    ? 'text-[#C4A477]'
+                                    : isCompleted
+                                    ? 'text-emerald-700'
+                                    : 'text-[#593829]/60'
+                                }`}
+                              />
+                              <span className="text-[10px] font-mono font-bold">
+                                {isCurrent ? 'NOW' : isCompleted ? 'DONE' : `0${idx + 1}`}
+                              </span>
+                            </div>
+                            <h3 className="font-serif-luxury font-bold text-base leading-tight">
+                              {stage.label}
+                            </h3>
+                            <p
+                              className={`text-[11px] mt-0.5 ${
+                                isCurrent ? 'text-[#C4A477]' : 'text-[#593829]'
                               }`}
                             >
-                              <Icon className="w-4 h-4" />
-                            </div>
-                            <span className="text-[10px] font-mono font-bold uppercase">
-                              {isCurrent ? 'Active' : isCompleted ? 'Done' : `0${idx + 1}`}
-                            </span>
+                              {stage.subtitle}
+                            </p>
                           </div>
-
-                          <h3 className="font-serif-luxury font-bold text-lg leading-snug">
-                            {stage.label}
-                          </h3>
-                          <p
-                            className={`text-[11px] font-semibold mb-1.5 ${
-                              isCurrent ? 'text-[#C4A477]' : 'text-[#593829]'
-                            }`}
-                          >
-                            {stage.subtitle}
-                          </p>
-                          <p
-                            className={`text-xs leading-relaxed ${
-                              isCurrent ? 'text-[#FAF5EC]/85' : 'text-[#382018]/75'
-                            }`}
-                          >
-                            {stage.detail}
-                          </p>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
-                {/* Attached Bespoke Gift Card Preview (if included in the order) */}
+                {/* Enclosed Gift Card */}
                 {matchedOrder.giftCard?.enabled && matchedCardTheme && (
                   <div
                     className={`rounded-2xl p-5 border ${matchedCardTheme.surfaceClass} ${matchedCardTheme.borderClass}`}
@@ -446,10 +444,7 @@ export const OrderTracking: React.FC<Props> = ({ embedded = false }) => {
                         className={`text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 ${matchedCardTheme.accentClass}`}
                       >
                         <Gift className="w-3.5 h-3.5" />
-                        <span>Enclosed Bespoke Gift Card · {matchedOrder.giftCard.occasion}</span>
-                      </span>
-                      <span className={`text-[10px] font-mono ${matchedCardTheme.mutedClass}`}>
-                        {matchedCardTheme.name}
+                        <span>Bespoke Gift Card · {matchedOrder.giftCard.occasion}</span>
                       </span>
                     </div>
                     <p
@@ -457,153 +452,101 @@ export const OrderTracking: React.FC<Props> = ({ embedded = false }) => {
                     >
                       “{matchedOrder.giftCard.message}”
                     </p>
-                    <div className={`text-xs mt-2 ${matchedCardTheme.mutedClass}`}>
-                      {matchedOrder.giftCard.recipientName && (
-                        <span>To: {matchedOrder.giftCard.recipientName} · </span>
-                      )}
-                      {matchedOrder.giftCard.senderName && (
-                        <span>From: {matchedOrder.giftCard.senderName}</span>
-                      )}
-                    </div>
                   </div>
                 )}
 
-                {/* Notify Me — Automated Email Status Updates */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFDF9] border border-[#C4A477]/50 space-y-4">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="space-y-1 max-w-xl">
-                      <div className="flex items-center gap-2">
+                {/* Notify Me Alerts */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF5EC] border border-[#C4A477]/45 space-y-3">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#21130F]">
                         <Bell className="w-4 h-4 text-[#593829]" />
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#21130F]">
-                          Notify Me · Automated Order Status Alerts
-                        </span>
-                        {matchedOrder.notificationEmail && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
-                            <Check className="w-3.5 h-3.5" /> Active
-                          </span>
-                        )}
+                        <span>Order Status Alerts</span>
                       </div>
-                      <p className="text-xs text-[#382018]/80">
-                        Enter your email to receive status alerts as order{' '}
-                        <strong className="font-mono">#{matchedOrder.orderId}</strong> moves through
-                        tempering, packaging, and delivery.
+                      <p className="text-xs text-[#593829] mt-0.5">
+                        Register your email to receive status alerts for {matchedOrder.orderId}.
                       </p>
                     </div>
 
-                    {matchedOrder.notificationEmail && !isEditingEmail ? (
+                    {matchedOrder.notificationEmail ? (
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-3 py-2 rounded-xl bg-[#FAF5EC] border border-emerald-700/35 text-xs font-mono text-[#21130F]">
+                        <span className="px-3 py-1.5 rounded-lg bg-white border border-emerald-700/35 text-xs font-mono text-[#21130F]">
                           {matchedOrder.notificationEmail}
                         </span>
                         <button
                           type="button"
-                          onClick={() => setIsEditingEmail(true)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#EFE4D4] text-[#21130F] text-xs font-semibold cursor-pointer"
-                        >
-                          Change
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => unsubscribeOrderEmail(matchedOrder.orderId)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-rose-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          disabled={notifyBusy}
+                          onClick={handleUnsubscribe}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-800 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
                           <BellOff className="w-3.5 h-3.5" />
                           <span>Pause</span>
                         </button>
                       </div>
                     ) : (
-                      <form
-                        onSubmit={handleNotifySubmit}
-                        className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto"
-                        noValidate
-                      >
-                        <div className="relative flex-1 sm:w-64">
-                          <Mail className="w-4 h-4 text-[#593829] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <form onSubmit={handleNotifySubmit} className="flex items-center gap-2">
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-[#593829] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             type="email"
                             value={notifyEmailInput}
-                            onChange={(e) => {
-                              setNotifyEmailInput(e.target.value);
-                              if (notifyEmailError) setNotifyEmailError(null);
-                            }}
-                            placeholder="your.email@example.com"
-                            aria-label="Email address for status alerts"
-                            className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-xs bg-white rounded-xl border border-[#C4A477]/60 text-[#21130F]"
+                            onChange={(e) => setNotifyEmailInput(e.target.value)}
+                            placeholder="your@email.com"
+                            className="min-h-[42px] pl-9 pr-3 py-1.5 text-xs bg-white rounded-xl border border-[#C4A477]/60 text-[#21130F]"
                           />
                         </div>
                         <button
                           type="submit"
-                          className="min-h-[44px] px-4 py-2 bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                          disabled={notifyBusy}
+                          className="min-h-[42px] px-4 py-1.5 bg-[#21130F] text-[#FAF5EC] rounded-xl text-xs font-semibold cursor-pointer"
                         >
-                          <Bell className="w-3.5 h-3.5 text-[#C4A477]" />
-                          <span>Notify Me</span>
+                          Notify Me
                         </button>
                       </form>
                     )}
                   </div>
-
-                  {notifyEmailError && (
-                    <p role="alert" className="text-xs font-medium text-rose-800">
-                      {notifyEmailError}
-                    </p>
-                  )}
-
-                  {matchedOrder.notificationHistory && matchedOrder.notificationHistory.length > 0 && (
-                    <div className="pt-3 border-t border-[#C4A477]/35 space-y-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#593829] block">
-                        Status Alert History ({matchedOrder.notificationHistory.length})
-                      </span>
-                      <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                        {matchedOrder.notificationHistory.map((entry) => (
-                          <div
-                            key={entry.id}
-                            className="p-2.5 rounded-xl bg-[#FAF5EC] border border-[#C4A477]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                          >
-                            <div>
-                              <span className="font-semibold text-[#21130F]">{entry.subject}</span>
-                              <p className="text-[11px] text-[#382018]/80">{entry.messagePreview}</p>
-                            </div>
-                            <span className="text-[10px] font-mono text-[#593829] shrink-0">
-                              {entry.sentAt}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  {notifyError && <p className="text-xs text-rose-800">{notifyError}</p>}
                 </div>
 
-                {/* Kitchen Note + Itemized Breakdown */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
-                  <div className="lg:col-span-5 p-4 sm:p-5 rounded-2xl bg-[#FFFDF9] border border-[#C4A477]/45 flex flex-col justify-between gap-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#593829]">
-                        <Sparkles className="w-4 h-4 text-[#C4A477]" />
-                        <span>Chocolatier Note ({businessConfig.ownerName})</span>
+                {/* Items & Support */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-2xl bg-[#FAF5EC] border border-[#C4A477]/40 space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#593829] block">
+                      Ordered Packs
+                    </span>
+                    {matchedOrder.items.map((item, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between text-xs py-1.5 border-b border-[#C4A477]/25 last:border-0"
+                      >
+                        <span className="text-[#21130F] font-medium">
+                          {item.name} {item.packLabel ? `(${item.packLabel})` : ''} ×{' '}
+                          <strong className="font-mono">{item.quantity}</strong>
+                        </span>
+                        <span className="font-mono text-[#382018] tabular-nums">
+                          ₹{item.unitPrice * item.quantity}
+                        </span>
                       </div>
-                      <p className="text-sm text-[#21130F] font-serif-luxury italic leading-relaxed">
+                    ))}
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-[#FAF5EC] border border-[#C4A477]/40 flex flex-col justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#593829] block">
+                        Latest Studio Note
+                      </span>
+                      <p className="text-sm font-serif-luxury italic text-[#21130F]">
                         “{matchedOrder.batchNote}”
                       </p>
-                      <div className="pt-2 text-xs text-[#593829] space-y-1">
-                        <div>
-                          <strong>Wrapper Foil:</strong> {matchedOrder.wrapperPreference}
-                        </div>
-                        {matchedOrder.notes && (
-                          <div>
-                            <strong>Special Request:</strong> {matchedOrder.notes}
-                          </div>
-                        )}
-                      </div>
                     </div>
-
                     <div className="pt-3 border-t border-[#C4A477]/35 flex items-center justify-between text-xs">
-                      <span className="text-[#593829] inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1 text-[#593829]">
                         <Phone className="w-3.5 h-3.5" />
-                        Need help?
+                        <span>Questions?</span>
                       </span>
                       <a
                         href={`${businessConfig.whatsappUrl}?text=${encodeURIComponent(
-                          `Hi Choco by Ammu, checking on my order #${matchedOrder.orderId}`
+                          `Hi Choco by Ammu, checking on my order ${matchedOrder.orderId}`
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -614,49 +557,15 @@ export const OrderTracking: React.FC<Props> = ({ embedded = false }) => {
                       </a>
                     </div>
                   </div>
-
-                  <div className="lg:col-span-7 p-4 sm:p-5 rounded-2xl bg-[#FFFDF9] border border-[#C4A477]/45 flex flex-col justify-between">
-                    <div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#593829] block mb-3">
-                        Order Items ({matchedOrder.items.reduce((s, i) => s + i.quantity, 0)} units)
-                      </span>
-                      <div className="space-y-2">
-                        {matchedOrder.items.map((item, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between text-xs py-1.5 border-b border-[#C4A477]/25 last:border-0"
-                          >
-                            <span className="font-medium text-[#21130F]">
-                              {item.name} <strong className="font-mono">× {item.quantity}</strong>
-                            </span>
-                            <span className="font-mono text-[#382018] tabular-nums">
-                              ₹{item.unitPrice * item.quantity}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="mt-4 pt-3 border-t border-[#C4A477]/35 flex items-center justify-between">
-                      <div>
-                        <span className="text-xs font-semibold text-[#593829] block">
-                          Total Payable
-                        </span>
-                        {matchedOrder.savings > 0 && (
-                          <span className="text-[11px] text-emerald-800 font-semibold">
-                            Saved ₹{matchedOrder.savings} with Bulk pricing
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-xl font-bold font-mono text-[#21130F] tabular-nums">
-                        {businessConfig.currencySymbol}
-                        {matchedOrder.grandTotal ?? matchedOrder.subtotal}
-                      </span>
-                    </div>
-                  </div>
                 </div>
               </motion.div>
-            ) : null}
+            ) : (
+              <div className="py-10 text-center text-xs text-[#593829]">
+                Enter your Order Reference and the last 4 digits of your phone number above to check
+                live order status. Customer details are protected and never shown without
+                verification.
+              </div>
+            )}
           </AnimatePresence>
         </div>
       </div>
