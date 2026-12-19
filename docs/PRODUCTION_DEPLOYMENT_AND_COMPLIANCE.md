@@ -16,8 +16,9 @@
    ```bash
    npx wrangler d1 migrations apply choco-by-ammu-db --remote
    ```
-   - `migrations/0001_initial_schema.sql`: Base tables (`products`, `orders`, `certificates`, `grievances`, `store_config`, etc.).
-   - `migrations/0002_production_upgrade.sql`: Pack pricing fields, RBAC staff/sessions/invitations/audit logs, verified notification recipients, durable notification outbox, portal alerts, and WhatsApp dedupe/consent tables.
+    - `migrations/0001_initial_schema.sql`: Base tables (`products`, `orders`, `certificates`, `grievances`, `store_config`, etc.).
+    - `migrations/0002_production_upgrade.sql`: Pack pricing fields, RBAC staff/sessions/invitations/audit logs, verified notification recipients, durable notification outbox, portal alerts, and WhatsApp dedupe/consent tables.
+    - `migrations/0003_fulfillment_and_webhooks.sql`: Checkout delivery metadata, product price history tracking, and payment webhook deduplication tables.
 
 ## 3. Secure Owner Provisioning & RBAC (No Default Passwords)
 1. Configure server-only secrets in Cloudflare Pages (**Settings → Variables and Secrets**):
@@ -34,7 +35,7 @@ All commercial and live messaging flags default to `false` (`RELEASE_MODE=produc
 - **Business Email**: Kept hidden publicly until owner confirms spelling and sets `BUSINESS_OWNER_EMAIL` (or updates in `/admin → Settings`).
 - **Transactional Email**: Set `EMAIL_API_KEY`, `EMAIL_FROM`, verify recipient in `/admin → Outbox & Channels`, then enable `ENABLE_LIVE_EMAIL=true`.
 - **Business SMS (India TRAI DLT / MSG91)**: Register Sender ID & DLT templates, set `MSG91_AUTH_KEY`, `MSG91_SENDER_ID`, `MSG91_DLT_ORDER_TEMPLATE_ID`, then enable `ENABLE_LIVE_SMS=true`.
-- **Official WhatsApp Business Cloud API**: Configure Meta webhook pointing to `https://chocobyammu.com/api/webhooks/whatsapp`, set `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, then enable `ENABLE_AUTOMATED_WHATSAPP=true`. Click-to-chat (`https://wa.me/918121216789`) remains available independently.
+- **Official WhatsApp Business Cloud API**: Configure Meta webhook pointing to `https://chocobyammu.com/api/webhooks/whatsapp`, set `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, then enable `ENABLE_AUTOMATED_WHATSAPP=true`. Click-to-chat (`https://wa.me/918977927589`) remains available independently.
 - **Razorpay Online Payments**: Complete KYC, set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, then enable `ENABLE_ONLINE_PAYMENTS=true`.
 - **Scheduled Outbox Retries**: Point a Cloudflare Cron Worker (every 2–5 minutes) to `POST https://chocobyammu.com/api/internal/process-outbox` with header `Authorization: Bearer <INTERNAL_CRON_SECRET>`.
 

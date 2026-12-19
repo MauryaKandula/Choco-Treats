@@ -31,6 +31,7 @@ export interface NotificationEnv {
   MSG91_SENDER_ID?: string;
   MSG91_DLT_ORDER_TEMPLATE_ID?: string;
   WHATSAPP_CLOUD_ACCESS_TOKEN?: string;
+  WHATSAPP_ACCESS_TOKEN?: string;
   WHATSAPP_PHONE_NUMBER_ID?: string;
   WHATSAPP_ORDER_TEMPLATE_NAME?: string;
   PUSH_WEBHOOK_URL?: string;
@@ -112,7 +113,7 @@ export async function enqueueOrderNotifications(params: {
 
   // Add default business phone for SMS if not explicitly listed
   const defaultSmsPhone =
-    env.BUSINESS_ORDER_PHONE || config.businessPhone.replace(/\s+/g, '') || '+918121216789';
+    env.BUSINESS_ORDER_PHONE || config.businessPhone.replace(/\s+/g, '') || '+918977927589';
   if (!targets.some((t) => t.channel === 'sms' && t.destination === defaultSmsPhone)) {
     targets.push({ channel: 'sms', destination: defaultSmsPhone });
   }
@@ -168,7 +169,7 @@ function resolveProviderLabel(
         : 'SMS Channel (Disabled — Pending MSG91 DLT Activation)';
     case 'whatsapp':
       return config.featureFlags.enableAutomatedWhatsApp &&
-        env.WHATSAPP_CLOUD_ACCESS_TOKEN &&
+        Boolean(env.WHATSAPP_CLOUD_ACCESS_TOKEN || env.WHATSAPP_ACCESS_TOKEN) &&
         env.WHATSAPP_PHONE_NUMBER_ID
         ? 'Meta WhatsApp Cloud API (Live)'
         : 'WhatsApp Cloud API (Disabled — Pending Meta Approval)';
@@ -239,7 +240,8 @@ const defaultLiveDispatcher: OutboxDispatcher = async (job, env) => {
   }
 
   if (job.channel === 'whatsapp') {
-    if (!env.WHATSAPP_CLOUD_ACCESS_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID) {
+    const waToken = env.WHATSAPP_CLOUD_ACCESS_TOKEN || env.WHATSAPP_ACCESS_TOKEN;
+    if (!waToken || !env.WHATSAPP_PHONE_NUMBER_ID) {
       return { ok: false, error: 'Missing WhatsApp Cloud API credentials.' };
     }
     const res = await fetch(
@@ -247,7 +249,7 @@ const defaultLiveDispatcher: OutboxDispatcher = async (job, env) => {
       {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${env.WHATSAPP_CLOUD_ACCESS_TOKEN}`,
+          Authorization: `Bearer ${waToken}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -312,7 +314,7 @@ export async function processNotificationOutbox(params: {
         Boolean(env.MSG91_DLT_ORDER_TEMPLATE_ID)) ||
       (job.channel === 'whatsapp' &&
         config.featureFlags.enableAutomatedWhatsApp &&
-        Boolean(env.WHATSAPP_CLOUD_ACCESS_TOKEN) &&
+        Boolean(env.WHATSAPP_CLOUD_ACCESS_TOKEN || env.WHATSAPP_ACCESS_TOKEN) &&
         Boolean(env.WHATSAPP_PHONE_NUMBER_ID)) ||
       (job.channel === 'push' && Boolean(env.PUSH_WEBHOOK_URL));
 

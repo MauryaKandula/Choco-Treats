@@ -4,8 +4,8 @@ pages_build_output_dir = "dist"
 
 [vars]
 APP_URL = "https://chocobyammu.com"
-BUSINESS_ORDER_PHONE = "+918121216789"
-BUSINESS_WHATSAPP_NUMBER = "918121216789"
+BUSINESS_ORDER_PHONE = "+918977927589"
+BUSINESS_WHATSAPP_NUMBER = "918977927589"
 # Leave BUSINESS_OWNER_EMAIL blank until owner confirms final spelling
 BUSINESS_OWNER_EMAIL = ""
 RELEASE_MODE = "production_preview"

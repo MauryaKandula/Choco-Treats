@@ -41,6 +41,7 @@ import {
   isValidOrderTransition,
   VALID_ORDER_TRANSITIONS,
 } from '../../utils/commerce.ts';
+import { downloadOrderDocument } from '../../utils/invoice.ts';
 import { useApp } from '../../context/AppContext.tsx';
 
 type AdminTab =
@@ -155,8 +156,19 @@ interface AuditItem {
   createdAt: string;
 }
 
+interface PriceHistoryItem {
+  id: string;
+  productId: string;
+  previousCustomerPrice: number;
+  newCustomerPrice: number;
+  previousBulkPrice: number | null;
+  newBulkPrice: number | null;
+  changedByEmail: string;
+  createdAt: string;
+}
+
 export const AdminDashboard: React.FC = () => {
-  const { showToast, refreshServerData } = useApp();
+  const { showToast, refreshServerData, businessConfig: appFallbackConfig } = useApp();
 
   // Auth & CSRF state strictly held in React memory (HttpOnly session cookie managed by browser)
   const [authChecking, setAuthChecking] = useState(true);
@@ -207,11 +219,40 @@ export const AdminDashboard: React.FC = () => {
   const [staffUsers, setStaffUsers] = useState<StaffItem[]>([]);
   const [activeSessions, setActiveSessions] = useState<SessionItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
+  const [priceHistory, setPriceHistory] = useState<PriceHistoryItem[]>([]);
   const [config, setConfig] = useState<BusinessConfig | null>(null);
 
-  // Orders search/filter
+  // Alert sound & Browser Notification opt-in (never autoplays without explicit user toggle)
+  const [alertChimeEnabled, setAlertChimeEnabled] = useState(false);
+  const [browserNotifEnabled, setBrowserNotifEnabled] = useState(false);
+  const lastUnreadCountRef = React.useRef<number>(0);
+
+  // Orders search/filter & Manual WhatsApp/Phone order entry
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStageFilter, setOrderStageFilter] = useState<string>('all');
+  const [showManualOrderForm, setShowManualOrderForm] = useState(false);
+  const [manualCustomerName, setManualCustomerName] = useState('');
+  const [manualPhone, setManualPhone] = useState('');
+  const [manualLocality, setManualLocality] = useState('');
+  const [manualSource, setManualSource] = useState<'whatsapp_manual' | 'phone_manual'>('whatsapp_manual');
+  const [manualFulfillment, setManualFulfillment] = useState<'delivery' | 'pickup'>('delivery');
+  const [manualProductId, setManualProductId] = useState('berry-white-chocolate');
+  const [manualQty, setManualQty] = useState(1);
+  const [manualPaid, setManualPaid] = useState(false);
+  const [orderFulfillmentDrafts, setOrderFulfillmentDrafts] = useState<
+    Record<string, { assignedTo: string; courierTrackingRef: string }>
+  >({});
+
+  // Create new product inline form
+  const [showNewProductForm, setShowNewProductForm] = useState(false);
+  const [newProdName, setNewProdName] = useState('');
+  const [newProdSku, setNewProdSku] = useState('');
+  const [newProdCategory, setNewProdCategory] = useState<ChocolateProduct['category']>('berries');
+  const [newProdPackSize, setNewProdPackSize] = useState(4);
+  const [newProdPrice, setNewProdPrice] = useState(100);
+  const [newProdBulkPrice, setNewProdBulkPrice] = useState('');
+  const [newProdStock, setNewProdStock] = useState(20);
+  const [newProdPublish, setNewProdPublish] = useState<'draft' | 'published'>('draft');
 
   // Reauth modal (Refunds & Session Revocation)
   const [reauthModal, setReauthModal] = useState<
@@ -241,9 +282,15 @@ export const AdminDashboard: React.FC = () => {
 
   // Settings form drafts
   const [ownerEmailDraft, setOwnerEmailDraft] = useState('');
+  const [businessPhoneDraft, setBusinessPhoneDraft] = useState('');
+  const [openingHoursDraft, setOpeningHoursDraft] = useState('');
   const [bulkMinPacksDraft, setBulkMinPacksDraft] = useState('');
   const [deliveryFeeDraft, setDeliveryFeeDraft] = useState('');
   const [freeThresholdDraft, setFreeThresholdDraft] = useState('');
+  const [minOrderValueDraft, setMinOrderValueDraft] = useState('');
+  const [codEnabledDraft, setCodEnabledDraft] = useState(true);
+  const [codMaxAmountDraft, setCodMaxAmountDraft] = useState('');
+  const [pincodesDraft, setPincodesDraft] = useState('');
   const [holidayNoticeDraft, setHolidayNoticeDraft] = useState('');
 
   const isOwner = currentUser?.role === 'owner';
@@ -289,9 +336,44 @@ export const AdminDashboard: React.FC = () => {
         setStaffUsers(data.staffUsers || []);
         setActiveSessions(data.activeSessions || []);
         setAuditLogs(data.auditLogs || []);
+        setPriceHistory(data.priceHistory || []);
+
+        const nextUnread = Number(data.metrics?.unreadPortalAlerts || 0);
+        if (nextUnread > lastUnreadCountRef.current) {
+          if (alertChimeEnabled && typeof window !== 'undefined' && 'AudioContext' in window) {
+            try {
+              const ctx = new AudioContext();
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.frequency.value = 660;
+              gain.gain.value = 0.05;
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start();
+              osc.stop(ctx.currentTime + 0.14);
+            } catch {
+              // ignore audio blocked errors
+            }
+          }
+          if (
+            browserNotifEnabled &&
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            Notification.permission === 'granted'
+          ) {
+            const latest = (data.portalNotifications || [])[0];
+            if (latest) {
+              new Notification(latest.title, { body: latest.message });
+            }
+          }
+        }
+        lastUnreadCountRef.current = nextUnread;
+
         if (data.config) {
           setConfig(data.config);
           setOwnerEmailDraft(data.config.ownerEmail || '');
+          setBusinessPhoneDraft(data.config.businessPhone || '');
+          setOpeningHoursDraft(data.config.openingHours || '');
           setBulkMinPacksDraft(
             data.config.bulkMinPacks != null ? String(data.config.bulkMinPacks) : ''
           );
@@ -303,13 +385,21 @@ export const AdminDashboard: React.FC = () => {
               ? String(data.config.freeDeliveryThreshold)
               : ''
           );
+          setMinOrderValueDraft(
+            data.config.minOrderValue != null ? String(data.config.minOrderValue) : ''
+          );
+          setCodEnabledDraft(data.config.codEnabled !== false);
+          setCodMaxAmountDraft(
+            data.config.codMaxAmount != null ? String(data.config.codMaxAmount) : ''
+          );
+          setPincodesDraft((data.config.serviceablePincodes || []).join(', '));
           setHolidayNoticeDraft(data.config.holidayNotice || '');
         }
       }
     } finally {
       setLoadingData(false);
     }
-  }, []);
+  }, [alertChimeEnabled, browserNotifEnabled]);
 
   useEffect(() => {
     const checkStatus = async () => {
@@ -469,18 +559,89 @@ export const AdminDashboard: React.FC = () => {
     showToast('Signed out securely.');
   };
 
-  const updateOrderStatus = async (orderId: string, status: OrderStatusStage) => {
+  const updateOrderStatus = async (
+    orderId: string,
+    payload: {
+      status?: OrderStatusStage;
+      paymentStatus?: TrackedOrder['paymentStatus'];
+      paymentReference?: string;
+      assignedTo?: string;
+      courierTrackingRef?: string;
+      note?: string;
+    }
+  ) => {
     const res = await adminFetch(`/api/admin/orders/${encodeURIComponent(orderId)}/status`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      showToast(data?.error || 'Status update failed.');
+      showToast(data?.error || 'Order update failed.');
       return;
     }
-    showToast(`Order #${orderId} updated to ${status}`);
+    showToast(`Order #${orderId} updated.`);
     await loadDashboard();
+  };
+
+  const handleCreateManualOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await adminFetch('/api/admin/orders/manual', {
+      method: 'POST',
+      body: JSON.stringify({
+        customerName: manualCustomerName.trim(),
+        phone: manualPhone.trim(),
+        locality: manualLocality.trim() || 'Visakhapatnam',
+        fulfillmentType: manualFulfillment,
+        source: manualSource,
+        paymentMethod: manualPaid ? 'pay_on_delivery' : 'whatsapp_confirm',
+        paymentStatus: manualPaid ? 'paid' : 'pending',
+        items: [{ productId: manualProductId, quantity: Math.max(1, manualQty) }],
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data?.error || 'Could not create manual order.');
+      return;
+    }
+    setManualCustomerName('');
+    setManualPhone('');
+    setManualLocality('');
+    setManualQty(1);
+    setManualPaid(false);
+    setShowManualOrderForm(false);
+    showToast(`Manual order #${data.order.orderId} created.`);
+    await loadDashboard();
+    refreshServerData();
+  };
+
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await adminFetch('/api/admin/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: newProdName.trim(),
+        sku: newProdSku.trim(),
+        category: newProdCategory,
+        packSize: newProdPackSize,
+        customerPrice: newProdPrice,
+        bulkRetailPrice: newProdBulkPrice.trim() ? Number(newProdBulkPrice) : null,
+        stockQuantity: newProdStock,
+        publishState: newProdPublish,
+        priceConfirmed: newProdPublish === 'published' && newProdPrice > 0,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data?.error || 'Could not create product.');
+      return;
+    }
+    setNewProdName('');
+    setNewProdSku('');
+    setNewProdBulkPrice('');
+    setShowNewProductForm(false);
+    showToast(`Product "${data.product.name}" created.`);
+    await loadDashboard();
+    refreshServerData();
   };
 
   const handleReauthSubmit = async (e: React.FormEvent) => {
@@ -1196,13 +1357,48 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             <div className="soft-surface-card rounded-2xl p-5 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-serif-luxury font-bold text-[#21130F]">
-                  Live Portal Order Alerts
-                </h2>
-                <span className="text-xs text-[#593829]">
-                  Created atomically whenever an order is persisted
-                </span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-serif-luxury font-bold text-[#21130F]">
+                    Live Portal Order Alerts
+                  </h2>
+                  <span className="text-xs text-[#593829]">
+                    Created atomically whenever an order is persisted
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!browserNotifEnabled && typeof window !== 'undefined' && 'Notification' in window) {
+                        const perm = await Notification.requestPermission();
+                        if (perm !== 'granted') {
+                          showToast('Browser notification permission was not granted.');
+                          return;
+                        }
+                      }
+                      setBrowserNotifEnabled((v) => !v);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                      browserNotifEnabled
+                        ? 'bg-[#21130F] text-[#FAF5EC] border-[#21130F]'
+                        : 'bg-white text-[#382018] border-[#C4A477]/55'
+                    }`}
+                  >
+                    {browserNotifEnabled ? 'Browser Push On' : 'Enable Browser Alerts'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAlertChimeEnabled((v) => !v)}
+                    className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                      alertChimeEnabled
+                        ? 'bg-[#21130F] text-[#FAF5EC] border-[#21130F]'
+                        : 'bg-white text-[#382018] border-[#C4A477]/55'
+                    }`}
+                  >
+                    {alertChimeEnabled ? 'Audio Chime On' : 'Enable Chime'}
+                  </button>
+                </div>
               </div>
               {portalAlerts.length === 0 ? (
                 <p className="text-xs text-[#593829] py-6 text-center">
@@ -1286,7 +1482,108 @@ export const AdminDashboard: React.FC = () => {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                onClick={() => setShowManualOrderForm((v) => !v)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#21130F] text-[#FAF5EC] text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                {showManualOrderForm ? 'Close Manual Order' : '+ Manual WhatsApp / Phone Order'}
+              </button>
             </div>
+
+            {showManualOrderForm && (
+              <form
+                onSubmit={handleCreateManualOrder}
+                className="soft-surface-card rounded-2xl p-5 space-y-3 text-xs border border-[#C4A477]/65"
+              >
+                <h3 className="font-serif-luxury font-bold text-base text-[#21130F]">
+                  Record Manual WhatsApp or Phone Order
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={manualCustomerName}
+                    onChange={(e) => setManualCustomerName(e.target.value)}
+                    placeholder="Customer Full Name *"
+                    className="min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/55"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={manualPhone}
+                    onChange={(e) => setManualPhone(e.target.value)}
+                    placeholder="10-Digit Mobile *"
+                    className="min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/55 font-mono"
+                  />
+                  <input
+                    type="text"
+                    value={manualLocality}
+                    onChange={(e) => setManualLocality(e.target.value)}
+                    placeholder="Locality (e.g. Siripuram)"
+                    className="min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/55"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <select
+                    value={manualProductId}
+                    onChange={(e) => setManualProductId(e.target.value)}
+                    className="min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/55"
+                  >
+                    {products
+                      .filter((p) => p.priceConfirmed && !p.requiresClarification)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} (₹{p.customerPrice})
+                        </option>
+                      ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={manualQty}
+                    onChange={(e) => setManualQty(Math.max(1, Number(e.target.value) || 1))}
+                    className="min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/55 font-mono"
+                  />
+                  <select
+                    value={manualSource}
+                    onChange={(e) =>
+                      setManualSource(e.target.value as 'whatsapp_manual' | 'phone_manual')
+                    }
+                    className="min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/55"
+                  >
+                    <option value="whatsapp_manual">WhatsApp Order</option>
+                    <option value="phone_manual">Phone Call Order</option>
+                  </select>
+                  <select
+                    value={manualFulfillment}
+                    onChange={(e) => setManualFulfillment(e.target.value as 'delivery' | 'pickup')}
+                    className="min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/55"
+                  >
+                    <option value="delivery">Visakhapatnam Delivery</option>
+                    <option value="pickup">Studio Self-Pickup</option>
+                  </select>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <label className="inline-flex items-center gap-2 text-xs text-[#382018] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={manualPaid}
+                      onChange={(e) => setManualPaid(e.target.checked)}
+                      className="w-4 h-4 accent-[#21130F]"
+                    />
+                    <span>Payment already collected (mark Paid)</span>
+                  </label>
+                  <button
+                    type="submit"
+                    className="min-h-[42px] px-5 py-2 rounded-xl bg-[#21130F] text-[#FAF5EC] font-semibold cursor-pointer"
+                  >
+                    Create Manual Order
+                  </button>
+                </div>
+              </form>
+            )}
 
             {filteredOrders.length === 0 ? (
               <div className="soft-surface-card rounded-2xl p-10 text-center text-xs text-[#593829]">
@@ -1302,6 +1599,11 @@ export const AdminDashboard: React.FC = () => {
                 const canRefund =
                   isOwner &&
                   isValidOrderTransition(ord.currentStage, 'Refunded', 'owner').allowed;
+                const docCfg = config || appFallbackConfig;
+                const draft = orderFulfillmentDrafts[ord.orderId] || {
+                  assignedTo: ord.assignedTo || '',
+                  courierTrackingRef: ord.courierTrackingRef || '',
+                };
 
                 return (
                   <div key={ord.orderId} className="soft-surface-card rounded-2xl p-5 space-y-4">
@@ -1314,13 +1616,19 @@ export const AdminDashboard: React.FC = () => {
                           <span className="px-2 py-0.5 rounded bg-[#EFE4D4] text-[#21130F] text-[11px] font-semibold">
                             {ord.currentStage}
                           </span>
+                          {ord.source && ord.source !== 'web' && (
+                            <span className="px-2 py-0.5 rounded bg-[#21130F] text-[#C4A477] text-[10px] font-mono uppercase">
+                              {ord.source.replace('_', ' ')}
+                            </span>
+                          )}
                           <span className="text-[11px] font-mono text-[#593829]">
                             Payment: {ord.paymentStatus} ({ord.paymentMethod})
                           </span>
                         </div>
                         <p className="text-xs text-[#382018] mt-1">
                           <strong>{ord.customerName}</strong> ({ord.phone}) · {ord.fulfillmentType}{' '}
-                          · {ord.locality} · Req: {ord.requiredDate}
+                          · {ord.locality} {ord.landmark ? `(${ord.landmark}) ` : ''}· Req:{' '}
+                          {ord.requiredDate} {ord.deliverySlot ? `(${ord.deliverySlot})` : ''}
                         </p>
                       </div>
 
@@ -1328,11 +1636,26 @@ export const AdminDashboard: React.FC = () => {
                         <span className="font-mono font-bold text-lg text-[#21130F] tabular-nums mr-1">
                           ₹{ord.grandTotal}
                         </span>
+                        {ord.paymentStatus !== 'paid' &&
+                          !['Cancelled', 'Refunded'].includes(ord.currentStage) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOrderStatus(ord.orderId, {
+                                  paymentStatus: 'paid',
+                                  paymentReference: 'COD/Studio-Collected',
+                                })
+                              }
+                              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Mark Paid
+                            </button>
+                          )}
                         {candidateNext.map((nextStage) => (
                           <button
                             key={nextStage}
                             type="button"
-                            onClick={() => updateOrderStatus(ord.orderId, nextStage)}
+                            onClick={() => updateOrderStatus(ord.orderId, { status: nextStage })}
                             className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
                               nextStage === 'Cancelled'
                                 ? 'bg-rose-50 text-rose-900 border border-rose-300'
@@ -1389,6 +1712,73 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                       )}
                     </div>
+
+                    {/* Dispatch Assignment, Courier Ref & Printable Documents */}
+                    <div className="pt-3 border-t border-[#C4A477]/25 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={draft.assignedTo}
+                          onChange={(e) =>
+                            setOrderFulfillmentDrafts((prev) => ({
+                              ...prev,
+                              [ord.orderId]: { ...draft, assignedTo: e.target.value },
+                            }))
+                          }
+                          placeholder="Assigned handler / rider"
+                          className="min-h-[36px] px-2.5 py-1 bg-white rounded-lg border border-[#C4A477]/50 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={draft.courierTrackingRef}
+                          onChange={(e) =>
+                            setOrderFulfillmentDrafts((prev) => ({
+                              ...prev,
+                              [ord.orderId]: { ...draft, courierTrackingRef: e.target.value },
+                            }))
+                          }
+                          placeholder="Courier / tracking ref"
+                          className="min-h-[36px] px-2.5 py-1 bg-white rounded-lg border border-[#C4A477]/50 text-xs font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateOrderStatus(ord.orderId, {
+                              assignedTo: draft.assignedTo,
+                              courierTrackingRef: draft.courierTrackingRef,
+                            })
+                          }
+                          className="min-h-[36px] px-3 py-1 rounded-lg bg-[#EFE4D4] hover:bg-[#E4D3BC] text-[#21130F] font-semibold cursor-pointer"
+                        >
+                          Save Dispatch
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadOrderDocument(
+                              ord,
+                              ord.paymentStatus === 'paid' ? 'receipt' : 'invoice',
+                              docCfg
+                            )
+                          }
+                          className="min-h-[36px] px-3 py-1 rounded-lg bg-white border border-[#C4A477]/55 text-[#21130F] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[#593829]" />
+                          <span>{ord.paymentStatus === 'paid' ? 'Paid Receipt' : 'Invoice'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadOrderDocument(ord, 'packing_slip', docCfg)}
+                          className="min-h-[36px] px-3 py-1 rounded-lg bg-white border border-[#C4A477]/55 text-[#21130F] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[#593829]" />
+                          <span>Packing Slip</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 );
               })
@@ -1404,21 +1794,122 @@ export const AdminDashboard: React.FC = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-serif-luxury font-bold text-[#21130F]">
-                      Catalog Import / Export (CSV & JSON)
+                      Catalog Actions, Import / Export (CSV & JSON)
                     </h2>
                     <p className="text-xs text-[#593829]">
-                      New items import safely as Draft until owner review.
+                      Create products or import batches safely as Draft until owner review.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleExportCsv}
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-[#EFE4D4] hover:bg-[#E4D3BC] text-[#21130F] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer self-start"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Export Catalog CSV</span>
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowNewProductForm((v) => !v)}
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#21130F] text-[#FAF5EC] text-xs font-semibold cursor-pointer"
+                    >
+                      {showNewProductForm ? 'Close Product Form' : '+ Add New Product'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportCsv}
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#EFE4D4] hover:bg-[#E4D3BC] text-[#21130F] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export Catalog CSV</span>
+                    </button>
+                  </div>
                 </div>
+
+                {showNewProductForm && (
+                  <form
+                    onSubmit={handleCreateProduct}
+                    className="p-4 rounded-xl bg-[#FFFDF9] border border-[#C4A477]/55 space-y-3 text-xs"
+                  >
+                    <h3 className="font-bold text-[#21130F]">Create New Chocolate SKU</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <input
+                        type="text"
+                        required
+                        value={newProdName}
+                        onChange={(e) => setNewProdName(e.target.value)}
+                        placeholder="Product Name *"
+                        className="min-h-[40px] px-3 py-1.5 bg-white rounded-lg border border-[#C4A477]/55"
+                      />
+                      <input
+                        type="text"
+                        required
+                        value={newProdSku}
+                        onChange={(e) => setNewProdSku(e.target.value)}
+                        placeholder="SKU (e.g. CBA-NEW-01) *"
+                        className="min-h-[40px] px-3 py-1.5 bg-white rounded-lg border border-[#C4A477]/55 font-mono uppercase"
+                      />
+                      <select
+                        value={newProdCategory}
+                        onChange={(e) =>
+                          setNewProdCategory(e.target.value as ChocolateProduct['category'])
+                        }
+                        className="min-h-[40px] px-3 py-1.5 bg-white rounded-lg border border-[#C4A477]/55"
+                      >
+                        <option value="berries">Berries</option>
+                        <option value="nuts">Nuts & Dry Fruits</option>
+                        <option value="white">White Chocolate</option>
+                        <option value="lollipops">Lollipops</option>
+                        <option value="coffee">Coffee</option>
+                        <option value="classic">Classic</option>
+                        <option value="gifts">Gift Boxes</option>
+                      </select>
+                      <select
+                        value={newProdPublish}
+                        onChange={(e) =>
+                          setNewProdPublish(e.target.value as 'draft' | 'published')
+                        }
+                        className="min-h-[40px] px-3 py-1.5 bg-white rounded-lg border border-[#C4A477]/55"
+                      >
+                        <option value="draft">Save as Draft</option>
+                        <option value="published">Publish Immediately</option>
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <input
+                        type="number"
+                        min={1}
+                        value={newProdPackSize}
+                        onChange={(e) => setNewProdPackSize(Math.max(1, Number(e.target.value) || 1))}
+                        placeholder="Pack Size"
+                        className="min-h-[40px] px-3 py-1.5 bg-white rounded-lg border border-[#C4A477]/55 font-mono"
+                      />
+                      <input
+                        type="number"
+                        min={1}
+                        value={newProdPrice}
+                        onChange={(e) => setNewProdPrice(Math.max(0, Number(e.target.value) || 0))}
+                        placeholder="Regular Price ₹"
+                        className="min-h-[40px] px-3 py-1.5 bg-white rounded-lg border border-[#C4A477]/55 font-mono"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={newProdBulkPrice}
+                        onChange={(e) => setNewProdBulkPrice(e.target.value)}
+                        placeholder="Bulk Price ₹ (Optional)"
+                        className="min-h-[40px] px-3 py-1.5 bg-white rounded-lg border border-[#C4A477]/55 font-mono"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={newProdStock}
+                        onChange={(e) => setNewProdStock(Math.max(0, Number(e.target.value) || 0))}
+                        placeholder="Opening Stock"
+                        className="min-h-[40px] px-3 py-1.5 bg-white rounded-lg border border-[#C4A477]/55 font-mono"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="min-h-[40px] px-4 py-1.5 rounded-lg bg-[#21130F] text-[#FAF5EC] font-semibold cursor-pointer"
+                    >
+                      Save New Product
+                    </button>
+                  </form>
+                )}
 
                 <form onSubmit={handleBulkImport} className="space-y-3">
                   <div className="flex items-center gap-2">
@@ -1474,6 +1965,7 @@ export const AdminDashboard: React.FC = () => {
                     <th className="p-3">Regular (₹)</th>
                     <th className="p-3">Bulk (₹)</th>
                     <th className="p-3">Stock (Packs)</th>
+                    <th className="p-3">Seasonal Note</th>
                     <th className="p-3">State</th>
                   </tr>
                 </thead>
@@ -1530,6 +2022,21 @@ export const AdminDashboard: React.FC = () => {
                       </td>
                       <td className="p-3">
                         {isOwner ? (
+                          <input
+                            type="text"
+                            placeholder="Optional tag"
+                            defaultValue={p.seasonalNote || ''}
+                            onBlur={(e) =>
+                              updateProductField(p.id, { seasonalNote: e.target.value.trim() })
+                            }
+                            className="w-36 px-2 py-1 bg-white rounded border border-[#C4A477]/50 text-xs"
+                          />
+                        ) : (
+                          <span className="text-[11px] text-[#593829]">{p.seasonalNote || '—'}</span>
+                        )}
+                      </td>
+                      <td className="p-3">
+                        {isOwner ? (
                           <select
                             value={p.publishState}
                             onChange={(e) =>
@@ -1550,6 +2057,31 @@ export const AdminDashboard: React.FC = () => {
                 </tbody>
               </table>
             </div>
+
+            {isOwner && priceHistory.length > 0 && (
+              <div className="soft-surface-card rounded-2xl p-5 space-y-2 text-xs">
+                <h3 className="font-serif-luxury font-bold text-base text-[#21130F]">
+                  Price Change History
+                </h3>
+                <div className="space-y-1.5">
+                  {priceHistory.slice(0, 12).map((ph) => (
+                    <div
+                      key={ph.id}
+                      className="flex flex-wrap justify-between gap-2 py-1.5 border-b border-[#C4A477]/20 last:border-0 font-mono text-[11px]"
+                    >
+                      <span>
+                        <strong>{ph.productId}</strong>: ₹{ph.previousCustomerPrice} → ₹
+                        {ph.newCustomerPrice} (Bulk: ₹{ph.previousBulkPrice ?? '—'} → ₹
+                        {ph.newBulkPrice ?? '—'})
+                      </span>
+                      <span className="text-[#593829]">
+                        {ph.changedByEmail} · {ph.createdAt}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1948,7 +2480,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Commercial Thresholds & Confirmed Business Email */}
+              {/* Commercial Thresholds & Confirmed Business Contact */}
               <div className="pt-4 border-t border-[#C4A477]/35 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-semibold text-[#382018] mb-1">
@@ -1959,6 +2491,30 @@ export const AdminDashboard: React.FC = () => {
                     value={ownerEmailDraft}
                     onChange={(e) => setOwnerEmailDraft(e.target.value)}
                     placeholder="Set once verified"
+                    className="w-full min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/50"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#382018] mb-1">
+                    Business Phone / WhatsApp
+                  </label>
+                  <input
+                    type="text"
+                    value={businessPhoneDraft}
+                    onChange={(e) => setBusinessPhoneDraft(e.target.value)}
+                    placeholder="+91 8977927589"
+                    className="w-full min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/50 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#382018] mb-1">
+                    Studio Operating Hours
+                  </label>
+                  <input
+                    type="text"
+                    value={openingHoursDraft}
+                    onChange={(e) => setOpeningHoursDraft(e.target.value)}
+                    placeholder="Mon–Sat, 10:00 AM – 7:00 PM IST"
                     className="w-full min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/50"
                   />
                 </div>
@@ -1998,6 +2554,56 @@ export const AdminDashboard: React.FC = () => {
                     className="w-full min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/50 font-mono"
                   />
                 </div>
+                <div>
+                  <label className="block font-semibold text-[#382018] mb-1">
+                    Minimum Order Value ₹
+                  </label>
+                  <input
+                    type="number"
+                    value={minOrderValueDraft}
+                    onChange={(e) => setMinOrderValueDraft(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/50 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#382018] mb-1">
+                    COD Max Cap ₹ (Blank = No Cap)
+                  </label>
+                  <input
+                    type="number"
+                    value={codMaxAmountDraft}
+                    onChange={(e) => setCodMaxAmountDraft(e.target.value)}
+                    placeholder="Optional"
+                    className="w-full min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/50 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#382018] mb-1">
+                    Serviceable Visakhapatnam PIN Codes (Comma-Separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={pincodesDraft}
+                    onChange={(e) => setPincodesDraft(e.target.value)}
+                    placeholder="530001, 530002, 530003..."
+                    className="w-full min-h-[42px] px-3 py-2 bg-white rounded-xl border border-[#C4A477]/50 font-mono"
+                  />
+                </div>
+                <label className="p-3.5 rounded-xl bg-white border border-[#C4A477]/45 flex items-center justify-between gap-3 cursor-pointer self-end">
+                  <span className="font-semibold text-[#21130F]">
+                    Allow Pay on Delivery / Cash on Pickup
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={codEnabledDraft}
+                    onChange={(e) => setCodEnabledDraft(e.target.checked)}
+                    className="w-4 h-4 accent-[#21130F]"
+                  />
+                </label>
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3 items-end">
@@ -2015,18 +2621,33 @@ export const AdminDashboard: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const cleanDigits = businessPhoneDraft.replace(/\D/g, '');
+                    const waDigits = cleanDigits.length === 10 ? `91${cleanDigits}` : cleanDigits;
+                    const parsedPins = pincodesDraft
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter((s) => /^\d{6}$/.test(s));
                     saveStoreConfig({
                       ownerEmail: ownerEmailDraft.trim(),
+                      businessPhone: businessPhoneDraft.trim() || undefined,
+                      whatsappNumber: waDigits.length >= 10 ? waDigits : undefined,
+                      openingHours: openingHoursDraft.trim() || undefined,
                       bulkMinPacks:
                         bulkMinPacksDraft.trim() === '' ? null : Number(bulkMinPacksDraft),
                       localDeliveryFee:
                         deliveryFeeDraft.trim() === '' ? null : Number(deliveryFeeDraft),
                       freeDeliveryThreshold:
                         freeThresholdDraft.trim() === '' ? null : Number(freeThresholdDraft),
+                      minOrderValue:
+                        minOrderValueDraft.trim() === '' ? null : Number(minOrderValueDraft),
+                      codEnabled: codEnabledDraft,
+                      codMaxAmount:
+                        codMaxAmountDraft.trim() === '' ? null : Number(codMaxAmountDraft),
+                      serviceablePincodes: parsedPins.length > 0 ? parsedPins : undefined,
                       holidayNotice: holidayNoticeDraft.trim(),
-                    })
-                  }
+                    });
+                  }}
                   className="min-h-[42px] px-5 py-2 rounded-xl bg-[#21130F] text-[#FAF5EC] font-semibold cursor-pointer shrink-0"
                 >
                   Save Business Settings

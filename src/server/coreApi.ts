@@ -48,6 +48,7 @@ import {
 import { DataStore, StaffSessionRecord, StaffUserRecord } from './storage.ts';
 
 export interface ApiEnv extends NotificationEnv {
+  BUSINESS_WHATSAPP_NUMBER?: string;
   RELEASE_MODE?: string;
   ENABLE_COMMERCIAL_ORDERING?: string;
   ENABLE_ONLINE_PAYMENTS?: string;
@@ -132,14 +133,38 @@ function clearSessionCookie(): string {
   return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0`;
 }
 
+function formatIndianDisplayPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+91 ${digits.slice(2)}`;
+  }
+  if (digits.length === 10) {
+    return `+91 ${digits}`;
+  }
+  return raw.trim();
+}
+
 export function buildEffectiveConfig(stored: BusinessConfig, env: ApiEnv): BusinessConfig {
   const envEmail = (env.BUSINESS_OWNER_EMAIL || '').trim();
   const validEnvEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(envEmail) ? envEmail : '';
   const ownerEmail = validEnvEmail || stored.ownerEmail || '';
 
+  const businessPhone =
+    env.BUSINESS_ORDER_PHONE?.trim()
+      ? formatIndianDisplayPhone(env.BUSINESS_ORDER_PHONE)
+      : stored.businessPhone;
+  const whatsappNumber =
+    env.BUSINESS_WHATSAPP_NUMBER?.replace(/\D/g, '') ||
+    stored.whatsappNumber ||
+    businessPhone.replace(/\D/g, '');
+  const whatsappUrl = `https://wa.me/${whatsappNumber}`;
+
   return {
     ...stored,
     domain: env.APP_URL || stored.domain,
+    businessPhone,
+    whatsappNumber,
+    whatsappUrl,
     ownerEmail,
     emailConfirmed: Boolean(ownerEmail),
     releaseMode: (env.RELEASE_MODE as ReleaseMode) || stored.releaseMode || 'production_preview',
@@ -423,8 +448,7 @@ export async function handleApiRequest(
     ) {
       return jsonResponse(
         {
-          error:
-            'Direct commercial checkout is currently paused in Production Preview mode pending final owner launch approval. Please send your order enquiry on WhatsApp (+91 8121216789).',
+          error: `Direct commercial checkout is currently paused in Production Preview mode pending final owner launch approval. Please send your order enquiry on WhatsApp (${effectiveConfig.businessPhone}).`,
         },
         403
       );
@@ -453,6 +477,9 @@ export async function handleApiRequest(
     const locality = sanitizeText(body.locality, 140);
     const pincode = sanitizeText(body.pincode, 12);
     const address = sanitizeText(body.address, 250);
+    const landmark = sanitizeText(body.landmark, 160);
+    const deliverySlot = sanitizeText(body.deliverySlot, 60) || 'Standard Studio Dispatch';
+    const policyAccepted = body.policyAccepted !== false;
     const requiredDate = sanitizeText(body.requiredDate, 40) || 'Earliest Fresh Batch';
     const wrapperPreference = sanitizeText(body.wrapperPreference, 80) || 'Signature Artisan Packaging';
     const notes = sanitizeText(body.notes, 300);
@@ -465,8 +492,36 @@ export async function handleApiRequest(
     if (!phoneCheck.valid) {
       return jsonResponse({ error: 'Please enter a valid 10-digit Indian mobile number.' }, 400);
     }
+    if (!policyAccepted) {
+      return jsonResponse(
+        { error: 'Please accept the Terms, Delivery & Cancellation policies before placing an order.' },
+        400
+      );
+    }
     if (fulfillmentType === 'delivery' && !locality) {
       return jsonResponse({ error: 'Please specify your delivery locality in Visakhapatnam.' }, 400);
+    }
+    if (fulfillmentType === 'delivery' && pincode) {
+      const cleanPin = pincode.replace(/\D/g, '');
+      if (!/^\d{6}$/.test(cleanPin)) {
+        return jsonResponse({ error: 'Please enter a valid 6-digit Visakhapatnam PIN code.' }, 400);
+      }
+      if (
+        Array.isArray(effectiveConfig.serviceablePincodes) &&
+        effectiveConfig.serviceablePincodes.length > 0 &&
+        !effectiveConfig.serviceablePincodes.includes(cleanPin)
+      ) {
+        return jsonResponse(
+          {
+            error: `PIN code ${cleanPin} is outside our primary Visakhapatnam delivery list (${effectiveConfig.serviceablePincodes.join(
+              ', '
+            )}). Please select Studio Self-Pickup or message us on WhatsApp (${
+              effectiveConfig.businessPhone
+            }) for custom courier arrangements.`,
+          },
+          400
+        );
+      }
     }
     if (rawItems.length === 0) {
       return jsonResponse({ error: 'Your shopping bag is empty.' }, 400);
@@ -495,7 +550,7 @@ export async function handleApiRequest(
       if (!catalogMatch.priceConfirmed || catalogMatch.requiresClarification || catalogMatch.customerPrice <= 0) {
         return jsonResponse(
           {
-            error: `"${catalogMatch.name}" requires owner confirmation before direct checkout. Please contact us on WhatsApp (+91 8121216789) for an exact quote.`,
+            error: `"${catalogMatch.name}" requires owner confirmation before direct checkout. Please contact us on WhatsApp (${effectiveConfig.businessPhone}) for an exact quote.`,
           },
           400
         );
@@ -509,6 +564,50 @@ export async function handleApiRequest(
       });
     }
 
+    const totals = calculateOrderTotals(validatedLines, requestedTier, fulfillmentType, {
+      bulkMinPacks: effectiveConfig.bulkMinPacks,
+      localDeliveryFee: effectiveConfig.localDeliveryFee,
+      freeDeliveryThreshold: effectiveConfig.freeDeliveryThreshold,
+    });
+
+    if (
+      typeof effectiveConfig.minOrderValue === 'number' &&
+      effectiveConfig.minOrderValue > 0 &&
+      totals.activeSubtotal < effectiveConfig.minOrderValue
+    ) {
+      return jsonResponse(
+        {
+          error: `Minimum order value for checkout is ₹${effectiveConfig.minOrderValue}. Add more packs or enquire on WhatsApp (${effectiveConfig.businessPhone}).`,
+        },
+        400
+      );
+    }
+
+    const rawPayMethod = sanitizeText(body.paymentMethod, 40);
+    const isCodOrOffline =
+      rawPayMethod === 'pay_on_delivery' ||
+      rawPayMethod === 'upi_on_delivery' ||
+      rawPayMethod === 'cash_on_pickup';
+    if (isCodOrOffline && effectiveConfig.codEnabled === false) {
+      return jsonResponse(
+        { error: 'Pay on Delivery / Cash on Pickup is currently disabled by store settings.' },
+        400
+      );
+    }
+    if (
+      isCodOrOffline &&
+      typeof effectiveConfig.codMaxAmount === 'number' &&
+      effectiveConfig.codMaxAmount > 0 &&
+      totals.grandTotal > effectiveConfig.codMaxAmount
+    ) {
+      return jsonResponse(
+        {
+          error: `Cash / Pay on Delivery orders are capped at ₹${effectiveConfig.codMaxAmount}. Please contact us on WhatsApp (${effectiveConfig.businessPhone}) for high-value confirmation.`,
+        },
+        400
+      );
+    }
+
     // Atomic stock verification & deduction
     const stockOutcome = await store.reserveAndDeductStock(
       validatedLines.map((l) => ({ productId: l.product.id, quantity: l.quantity }))
@@ -516,12 +615,6 @@ export async function handleApiRequest(
     if (!stockOutcome.ok) {
       return jsonResponse({ error: stockOutcome.error }, 409);
     }
-
-    const totals = calculateOrderTotals(validatedLines, requestedTier, fulfillmentType, {
-      bulkMinPacks: effectiveConfig.bulkMinPacks,
-      localDeliveryFee: effectiveConfig.localDeliveryFee,
-      freeDeliveryThreshold: effectiveConfig.freeDeliveryThreshold,
-    });
 
     let giftCard: GiftMessageCard | undefined;
     const rawGift = body.giftCard as Record<string, unknown> | undefined;
@@ -544,11 +637,15 @@ export async function handleApiRequest(
     const trackingToken = generateTrackingToken();
     const nowIso = new Date().toISOString();
 
-    const paymentMethod =
-      body.paymentMethod === 'upi_on_delivery' ||
-      body.paymentMethod === 'cash_on_pickup' ||
-      (body.paymentMethod === 'razorpay' && effectiveConfig.featureFlags.enableOnlinePayments)
-        ? (body.paymentMethod as TrackedOrder['paymentMethod'])
+    const paymentMethod: TrackedOrder['paymentMethod'] =
+      rawPayMethod === 'pay_on_delivery' ||
+      rawPayMethod === 'upi_on_delivery' ||
+      rawPayMethod === 'cash_on_pickup'
+        ? 'pay_on_delivery'
+        : rawPayMethod === 'razorpay_online' || rawPayMethod === 'razorpay'
+        ? effectiveConfig.featureFlags.enableOnlinePayments
+          ? 'razorpay_online'
+          : 'whatsapp_confirm'
         : 'whatsapp_confirm';
 
     const newOrder: TrackedOrder = {
@@ -565,6 +662,10 @@ export async function handleApiRequest(
           : 'Self Pickup (Visakhapatnam Studio)',
       pincode: pincode || undefined,
       address: address || undefined,
+      landmark: landmark || undefined,
+      deliverySlot,
+      policyAccepted,
+      source: 'web',
       createdAt: nowIso,
       requiredDate,
       pricingTier: totals.effectiveTier,
@@ -574,7 +675,7 @@ export async function handleApiRequest(
       savings: totals.effectiveTier === 'bulk' ? totals.savings : 0,
       wrapperPreference,
       paymentMethod,
-      paymentStatus: 'pending',
+      paymentStatus: paymentMethod === 'razorpay_online' ? 'awaiting_payment' : 'pending',
       notes: notes || undefined,
       giftCard,
       currentStage: 'Pending',
@@ -837,10 +938,52 @@ export async function handleApiRequest(
     if (!order) {
       return jsonResponse({ error: 'Order not found for payment.' }, 404);
     }
+    if (order.paymentStatus === 'paid') {
+      return jsonResponse({ error: 'Order has already been paid.' }, 409);
+    }
+    const amountPaise = Math.round(order.grandTotal * 100);
+    if (amountPaise <= 0) {
+      return jsonResponse({ error: 'Invalid payment amount.' }, 400);
+    }
+
+    let razorpayOrderId = order.razorpayOrderId || `order_${order.orderId.replace(/[^A-Za-z0-9]/g, '')}`;
+    if (options.runtime !== 'test') {
+      try {
+        const authCreds = btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`);
+        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${authCreds}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            amount: amountPaise,
+            currency: 'INR',
+            receipt: order.orderId,
+            notes: { customerName: order.customerName },
+          }),
+        });
+        if (!rzpRes.ok) {
+          return jsonResponse({ error: 'Razorpay order creation failed. Please retry.' }, 502);
+        }
+        const rzpJson = (await rzpRes.json()) as { id?: string };
+        if (rzpJson.id) {
+          razorpayOrderId = rzpJson.id;
+        }
+      } catch {
+        return jsonResponse({ error: 'Unable to reach Razorpay Orders API.' }, 502);
+      }
+    }
+
+    order.razorpayOrderId = razorpayOrderId;
+    order.paymentStatus = 'awaiting_payment';
+    await store.updateOrder(order);
+
     return jsonResponse({
       provider: 'razorpay',
       orderId: order.orderId,
-      amountPaise: order.grandTotal * 100,
+      razorpayOrderId,
+      amountPaise,
       currency: 'INR',
       keyId: env.RAZORPAY_KEY_ID,
     });
@@ -867,22 +1010,31 @@ export async function handleApiRequest(
 
     const order = await store.getOrderById(orderId);
     if (!order) return jsonResponse({ error: 'Order not found.' }, 404);
+    if (order.razorpayOrderId && order.razorpayOrderId !== razorpayOrderId) {
+      return jsonResponse({ error: 'Razorpay order reference mismatch.' }, 400);
+    }
+    if (order.paymentStatus === 'paid' && order.razorpayPaymentId === razorpayPaymentId) {
+      return jsonResponse({ verified: true, duplicatePrevented: true, order: sanitizePublicOrderForTracking(order) });
+    }
 
     order.paymentStatus = 'paid';
+    order.paymentMethod = 'razorpay_online';
+    order.razorpayOrderId = razorpayOrderId;
+    order.razorpayPaymentId = razorpayPaymentId;
     order.paymentReference = razorpayPaymentId;
     if (order.currentStage === 'Pending') {
       order.currentStage = 'Confirmed';
       order.batchNote = ORDER_STAGE_NOTES.Confirmed;
-      order.auditHistory = [
-        {
-          timestamp: new Date().toISOString(),
-          status: 'Confirmed',
-          note: `Payment verified (${razorpayPaymentId}).`,
-          actor: 'system',
-        },
-        ...(order.auditHistory || []),
-      ];
     }
+    order.auditHistory = [
+      {
+        timestamp: new Date().toISOString(),
+        status: order.currentStage,
+        note: `Razorpay payment verified (${razorpayPaymentId}).`,
+        actor: 'system',
+      },
+      ...(order.auditHistory || []),
+    ];
     await store.updateOrder(order);
     return jsonResponse({ verified: true, order: sanitizePublicOrderForTracking(order) });
   }
@@ -897,7 +1049,80 @@ export async function handleApiRequest(
     if (!valid) {
       return jsonResponse({ error: 'Invalid Razorpay webhook signature.' }, 401);
     }
-    return jsonResponse({ received: true });
+
+    let payload: Record<string, unknown> = {};
+    try {
+      payload = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: 'Invalid webhook payload.' }, 400);
+    }
+
+    const eventType = sanitizeText(payload.event, 80);
+    const eventId =
+      sanitizeText(request.headers.get('x-razorpay-event-id'), 120) ||
+      (await sha256Hex(rawBody)).slice(0, 32);
+    if (await store.hasProcessedPaymentEvent(eventId)) {
+      return jsonResponse({ received: true, duplicatePrevented: true });
+    }
+
+    const paymentEntity = ((payload.payload as Record<string, unknown> | undefined)?.payment as
+      | Record<string, unknown>
+      | undefined)?.entity as Record<string, unknown> | undefined;
+    const rzpOrderId = sanitizeText(paymentEntity?.order_id, 80);
+    const rzpPaymentId = sanitizeText(paymentEntity?.id, 80);
+    const notesObj = paymentEntity?.notes as Record<string, unknown> | undefined;
+    const orderIdHint = sanitizeText(notesObj?.orderId, 40);
+    const currency = sanitizeText(paymentEntity?.currency, 10).toUpperCase();
+    const amountPaise = Number(paymentEntity?.amount || 0);
+
+    let matchedOrder = orderIdHint ? await store.getOrderById(orderIdHint) : null;
+    if (!matchedOrder && rzpOrderId) {
+      const allOrders = await store.listOrders();
+      matchedOrder = allOrders.find((o) => o.razorpayOrderId === rzpOrderId) || null;
+    }
+
+    if (matchedOrder && eventType === 'payment.captured') {
+      if (currency && currency !== 'INR') {
+        return jsonResponse({ error: 'Currency mismatch.' }, 400);
+      }
+      if (amountPaise > 0 && amountPaise !== Math.round(matchedOrder.grandTotal * 100)) {
+        return jsonResponse({ error: 'Amount mismatch.' }, 400);
+      }
+      matchedOrder.paymentStatus = 'paid';
+      matchedOrder.paymentMethod = 'razorpay_online';
+      matchedOrder.razorpayOrderId = rzpOrderId || matchedOrder.razorpayOrderId;
+      matchedOrder.razorpayPaymentId = rzpPaymentId || matchedOrder.razorpayPaymentId;
+      matchedOrder.paymentReference = rzpPaymentId || matchedOrder.paymentReference;
+      if (matchedOrder.currentStage === 'Pending') {
+        matchedOrder.currentStage = 'Confirmed';
+        matchedOrder.batchNote = ORDER_STAGE_NOTES.Confirmed;
+      }
+      matchedOrder.auditHistory = [
+        {
+          timestamp: new Date().toISOString(),
+          status: matchedOrder.currentStage,
+          note: `Razorpay webhook captured payment (${rzpPaymentId || eventId}).`,
+          actor: 'system',
+        },
+        ...(matchedOrder.auditHistory || []),
+      ];
+      await store.updateOrder(matchedOrder);
+    } else if (matchedOrder && eventType === 'payment.failed') {
+      matchedOrder.paymentStatus = 'failed';
+      matchedOrder.auditHistory = [
+        {
+          timestamp: new Date().toISOString(),
+          status: matchedOrder.currentStage,
+          note: 'Razorpay reported payment failed; retry available.',
+          actor: 'system',
+        },
+        ...(matchedOrder.auditHistory || []),
+      ];
+      await store.updateOrder(matchedOrder);
+    }
+
+    await store.markPaymentEventProcessed(eventId, matchedOrder?.orderId || null, eventType);
+    return jsonResponse({ received: true, eventType, orderId: matchedOrder?.orderId || null });
   }
 
   // =========================================================================
@@ -1460,6 +1685,7 @@ export async function handleApiRequest(
       const invitations = isOwner ? await store.listInvitations() : [];
       const auditLogs = isOwner ? await store.listAuditLogs(100) : [];
       const notificationRecipients = isOwner ? await store.listNotificationRecipients() : [];
+      const priceHistory = isOwner ? await store.listPriceHistory() : [];
 
       return jsonResponse({
         currentUser: {
@@ -1491,8 +1717,128 @@ export async function handleApiRequest(
         activeSessions,
         invitations,
         auditLogs,
+        priceHistory,
         config: effectiveConfig,
       });
+    }
+
+    // POST /api/admin/orders/manual (Owner & Manager — create genuine WhatsApp/Phone manual order with real stock & pricing validation)
+    if (pathname === '/api/admin/orders/manual' && method === 'POST') {
+      const body = await readJsonBody(request);
+      const customerName = sanitizeText(body.customerName, 100);
+      const phoneCheck = validateIndianPhone(String(body.phone || ''));
+      const fulfillmentType: 'delivery' | 'pickup' =
+        body.fulfillmentType === 'pickup' ? 'pickup' : 'delivery';
+      const locality = sanitizeText(body.locality, 140) || 'Visakhapatnam';
+      const pincode = sanitizeText(body.pincode, 12);
+      const address = sanitizeText(body.address, 250);
+      const landmark = sanitizeText(body.landmark, 160);
+      const requiredDate = sanitizeText(body.requiredDate, 40) || 'Earliest Fresh Batch';
+      const deliverySlot = sanitizeText(body.deliverySlot, 60) || 'Studio Scheduled';
+      const wrapperPreference = sanitizeText(body.wrapperPreference, 80) || 'Signature Artisan Packaging';
+      const notes = sanitizeText(body.notes, 300);
+      const requestedTier: PricingTier = body.pricingTier === 'bulk' ? 'bulk' : 'customer';
+      const source: TrackedOrder['source'] =
+        body.source === 'phone_manual' ? 'phone_manual' : 'whatsapp_manual';
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+
+      if (!customerName || !phoneCheck.valid || rawItems.length === 0) {
+        return jsonResponse(
+          { error: 'Customer name, valid 10-digit phone, and at least one product pack are required.' },
+          400
+        );
+      }
+
+      const validatedLines: { product: ProductSeed; quantity: number }[] = [];
+      for (const raw of rawItems as Record<string, unknown>[]) {
+        const qty = Math.floor(Number(raw?.quantity));
+        const productId = sanitizeText(raw?.productId, 80);
+        const cat = await store.getProductById(productId);
+        if (!cat || !cat.isActive || cat.publishState === 'archived' || qty <= 0) {
+          return jsonResponse({ error: `Invalid or unavailable product "${productId}".` }, 400);
+        }
+        validatedLines.push({ product: cat, quantity: qty });
+      }
+
+      const stockOutcome = await store.reserveAndDeductStock(
+        validatedLines.map((l) => ({ productId: l.product.id, quantity: l.quantity }))
+      );
+      if (!stockOutcome.ok) {
+        return jsonResponse({ error: stockOutcome.error }, 409);
+      }
+
+      const totals = calculateOrderTotals(validatedLines, requestedTier, fulfillmentType, {
+        bulkMinPacks: effectiveConfig.bulkMinPacks,
+        localDeliveryFee: effectiveConfig.localDeliveryFee,
+        freeDeliveryThreshold: effectiveConfig.freeDeliveryThreshold,
+      });
+
+      const orderId = generateOrderReference();
+      const trackingToken = generateTrackingToken();
+      const nowIso = new Date().toISOString();
+      const newOrder: TrackedOrder = {
+        orderId,
+        trackingToken,
+        customerName,
+        phone: phoneCheck.normalized,
+        phoneLast4: phoneCheck.last4,
+        fulfillmentType,
+        locality,
+        pincode: pincode || undefined,
+        address: address || undefined,
+        landmark: landmark || undefined,
+        deliverySlot,
+        policyAccepted: true,
+        source,
+        createdAt: nowIso,
+        requiredDate,
+        pricingTier: totals.effectiveTier,
+        subtotal: totals.activeSubtotal,
+        deliveryFee: totals.deliveryFee,
+        grandTotal: totals.grandTotal,
+        savings: totals.effectiveTier === 'bulk' ? totals.savings : 0,
+        wrapperPreference,
+        paymentMethod: body.paymentMethod === 'pay_on_delivery' ? 'pay_on_delivery' : 'whatsapp_confirm',
+        paymentStatus: body.paymentStatus === 'paid' ? 'paid' : 'pending',
+        notes: notes || undefined,
+        currentStage: 'Confirmed',
+        batchNote: ORDER_STAGE_NOTES.Confirmed,
+        auditHistory: [
+          {
+            timestamp: nowIso,
+            status: 'Confirmed',
+            note: `Manual ${source === 'phone_manual' ? 'phone' : 'WhatsApp'} order entered by ${auth.user.displayName}.`,
+            actor: auth.user.role,
+            actorEmail: auth.user.email,
+          },
+        ],
+        items: validatedLines.map((l) => ({
+          productId: l.product.id,
+          sku: l.product.sku,
+          name: l.product.name,
+          packLabel: l.product.packLabel,
+          packSize: l.product.packSize,
+          quantity: l.quantity,
+          unitPrice:
+            totals.effectiveTier === 'bulk' && typeof l.product.bulkRetailPrice === 'number'
+              ? l.product.bulkRetailPrice
+              : l.product.customerPrice,
+        })),
+      };
+
+      await store.createOrder(newOrder);
+      await logAdminAudit(store, {
+        actorUserId: auth.user.id,
+        actorEmail: auth.user.email,
+        actorRole: auth.user.role,
+        action: 'manual_order_created',
+        targetType: 'order',
+        targetId: newOrder.orderId,
+        metadata: { source, grandTotal: newOrder.grandTotal },
+        ipAddress: clientIp,
+      });
+
+      return jsonResponse({ order: newOrder }, 201);
     }
 
     // PATCH /api/admin/orders/:orderId/status (Owner & Manager, enforced transition rules)
@@ -1506,30 +1852,59 @@ export async function handleApiRequest(
       const nextStage = sanitizeText(body.status, 40) as OrderStatusStage;
       const customNote = sanitizeText(body.note, 260);
       const paymentStatusUpdate = sanitizeText(body.paymentStatus, 30);
+      const paymentReferenceUpdate = sanitizeText(body.paymentReference, 100);
+      const assignedToUpdate = body.assignedTo !== undefined ? sanitizeText(body.assignedTo, 80) : undefined;
+      const courierTrackingUpdate =
+        body.courierTrackingRef !== undefined ? sanitizeText(body.courierTrackingRef, 80) : undefined;
 
-      const transitionCheck = isValidOrderTransition(order.currentStage, nextStage, auth.user.role);
-      if (!transitionCheck.allowed) {
-        return jsonResponse({ error: transitionCheck.reason || 'Transition not permitted.' }, 403);
+      const isStageChange = Boolean(nextStage && nextStage !== order.currentStage);
+      if (isStageChange) {
+        const transitionCheck = isValidOrderTransition(order.currentStage, nextStage, auth.user.role);
+        if (!transitionCheck.allowed) {
+          return jsonResponse({ error: transitionCheck.reason || 'Transition not permitted.' }, 403);
+        }
       }
 
-      const note = customNote || ORDER_STAGE_NOTES[nextStage] || `Status updated to ${nextStage}.`;
       const nowIso = new Date().toISOString();
       const prevStage = order.currentStage;
-      order.currentStage = nextStage;
-      order.batchNote = note;
+      if (isStageChange) {
+        order.currentStage = nextStage;
+        order.batchNote = customNote || ORDER_STAGE_NOTES[nextStage] || `Status updated to ${nextStage}.`;
+        if (nextStage === 'Cancelled') {
+          order.cancellationReason = customNote || 'Cancelled by studio administration.';
+          // Restore reserved stock when cancelling an order
+          await store.restoreStock(
+            order.items
+              .filter((it) => Boolean(it.productId))
+              .map((it) => ({ productId: it.productId as string, quantity: it.quantity }))
+          );
+        }
+      } else if (customNote) {
+        order.batchNote = customNote;
+      }
+
+      if (assignedToUpdate !== undefined) order.assignedTo = assignedToUpdate || undefined;
+      if (courierTrackingUpdate !== undefined) order.courierTrackingRef = courierTrackingUpdate || undefined;
+      if (paymentReferenceUpdate) order.paymentReference = paymentReferenceUpdate;
 
       if (
         paymentStatusUpdate &&
-        ['pending', 'awaiting_payment', 'paid'].includes(paymentStatusUpdate)
+        ['pending', 'awaiting_payment', 'paid', 'failed'].includes(paymentStatusUpdate)
       ) {
         order.paymentStatus = paymentStatusUpdate as TrackedOrder['paymentStatus'];
       }
 
+      const eventNote =
+        customNote ||
+        (paymentStatusUpdate === 'paid' && !isStageChange
+          ? `Payment recorded as PAID${paymentReferenceUpdate ? ` (${paymentReferenceUpdate})` : ''}.`
+          : ORDER_STAGE_NOTES[order.currentStage] || `Updated to ${order.currentStage}.`);
+
       order.auditHistory = [
         {
           timestamp: nowIso,
-          status: nextStage,
-          note,
+          status: order.currentStage,
+          note: eventNote,
           actor: auth.user.role,
           actorEmail: auth.user.email,
         },
@@ -1545,7 +1920,7 @@ export async function handleApiRequest(
         action: 'order_status_updated',
         targetType: 'order',
         targetId: order.orderId,
-        metadata: { from: prevStage, to: nextStage, note },
+        metadata: { from: prevStage, to: order.currentStage, paymentStatus: order.paymentStatus, note: eventNote },
         ipAddress: clientIp,
       });
 
@@ -1608,6 +1983,76 @@ export async function handleApiRequest(
       return jsonResponse({ order });
     }
 
+    // POST /api/admin/products (OWNER ONLY — create a new catalogue product)
+    if (pathname === '/api/admin/products' && method === 'POST') {
+      const denied = requireOwner();
+      if (denied) return denied;
+
+      const body = await readJsonBody(request);
+      const name = sanitizeText(body.name, 120);
+      const sku = sanitizeText(body.sku, 40).toUpperCase();
+      if (!name || !sku) {
+        return jsonResponse({ error: 'Product name and SKU are required.' }, 400);
+      }
+
+      const slug =
+        sanitizeText(body.slug, 100) ||
+        name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+      const packSize = Number(body.packSize) > 0 ? Math.round(Number(body.packSize)) : 1;
+      const customerPrice =
+        Number(body.customerPrice) >= 0 ? Math.round(Number(body.customerPrice)) : 0;
+      const bulkRetailPrice =
+        typeof body.bulkRetailPrice === 'number' && body.bulkRetailPrice >= 0
+          ? Math.round(body.bulkRetailPrice)
+          : null;
+
+      const newProduct: ProductSeed = {
+        ...INITIAL_PRODUCT_SEEDS[0],
+        id: slug,
+        sku,
+        name,
+        slug,
+        category: (sanitizeText(body.category, 40) || 'coffee') as ProductSeed['category'],
+        tierLabel: `Pack of ${packSize}`,
+        packSize,
+        packLabel: `Pack of ${packSize}`,
+        customerPrice,
+        bulkRetailPrice,
+        bulkPriceUnspecified: bulkRetailPrice === null,
+        priceConfirmed: Boolean(body.priceConfirmed) && customerPrice > 0,
+        requiresClarification: !body.priceConfirmed || customerPrice <= 0,
+        shortDescription: sanitizeText(body.shortDescription, 240) || `${name} (${packSize}-piece pack).`,
+        detailedDescription:
+          sanitizeText(body.detailedDescription, 600) || `${name} handcrafted in Visakhapatnam.`,
+        stockQuantity: Number(body.stockQuantity) >= 0 ? Math.round(Number(body.stockQuantity)) : 0,
+        publishState: body.publishState === 'published' ? 'published' : 'draft',
+        isActive: body.publishState !== 'archived',
+        featured: Boolean(body.featured),
+        imageKey: (sanitizeText(body.imageKey, 50) || 'berryWhiteChocolate') as ProductSeed['imageKey'],
+        bulkThresholdPacks:
+          typeof body.bulkThresholdPacks === 'number' && body.bulkThresholdPacks > 0
+            ? Math.round(body.bulkThresholdPacks)
+            : null,
+        seasonalNote: sanitizeText(body.seasonalNote, 120) || undefined,
+      };
+
+      await store.upsertProduct(newProduct);
+      await logAdminAudit(store, {
+        actorUserId: auth.user.id,
+        actorEmail: auth.user.email,
+        actorRole: 'owner',
+        action: 'product_created',
+        targetType: 'product',
+        targetId: newProduct.id,
+        metadata: { sku, name, customerPrice },
+        ipAddress: clientIp,
+      });
+      return jsonResponse({ product: newProduct }, 201);
+    }
+
     // PATCH /api/admin/products/:id (Owner: full edit; Manager: stockQuantity ONLY)
     const productMatch = pathname.match(/^\/api\/admin\/products\/([^/]+)$/);
     if (productMatch && method === 'PATCH') {
@@ -1631,6 +2076,9 @@ export async function handleApiRequest(
         }
       }
 
+      const prevCust = target.customerPrice;
+      const prevBulk = target.bulkRetailPrice;
+
       if (typeof body.stockQuantity === 'number' && body.stockQuantity >= 0) {
         target.stockQuantity = Math.round(body.stockQuantity);
       }
@@ -1638,6 +2086,9 @@ export async function handleApiRequest(
       if (isOwner) {
         if (typeof body.name === 'string' && body.name.trim()) {
           target.name = sanitizeText(body.name, 120);
+        }
+        if (typeof body.category === 'string' && body.category.trim()) {
+          target.category = sanitizeText(body.category, 40) as ProductSeed['category'];
         }
         if (typeof body.customerPrice === 'number' && body.customerPrice >= 0) {
           target.customerPrice = Math.round(body.customerPrice);
@@ -1652,6 +2103,14 @@ export async function handleApiRequest(
         if (typeof body.packSize === 'number' && body.packSize > 0) {
           target.packSize = Math.round(body.packSize);
           target.packLabel = `Pack of ${target.packSize}`;
+        }
+        if (body.bulkThresholdPacks === null) {
+          target.bulkThresholdPacks = null;
+        } else if (typeof body.bulkThresholdPacks === 'number' && body.bulkThresholdPacks > 0) {
+          target.bulkThresholdPacks = Math.round(body.bulkThresholdPacks);
+        }
+        if (typeof body.seasonalNote === 'string') {
+          target.seasonalNote = sanitizeText(body.seasonalNote, 120) || undefined;
         }
         if (typeof body.priceConfirmed === 'boolean') {
           target.priceConfirmed = body.priceConfirmed;
@@ -1673,6 +2132,20 @@ export async function handleApiRequest(
       }
 
       await store.upsertProduct(target);
+
+      if (prevCust !== target.customerPrice || prevBulk !== target.bulkRetailPrice) {
+        await store.recordPriceHistory({
+          id: `ph-${Date.now()}-${randomHex(3)}`,
+          productId: target.id,
+          previousCustomerPrice: prevCust,
+          newCustomerPrice: target.customerPrice,
+          previousBulkPrice: prevBulk,
+          newBulkPrice: target.bulkRetailPrice,
+          changedByEmail: auth.user.email,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
       await logAdminAudit(store, {
         actorUserId: auth.user.id,
         actorEmail: auth.user.email,
@@ -2089,6 +2562,29 @@ export async function handleApiRequest(
         next.freeDeliveryThreshold = null;
       } else if (typeof body.freeDeliveryThreshold === 'number' && body.freeDeliveryThreshold >= 0) {
         next.freeDeliveryThreshold = Math.round(body.freeDeliveryThreshold);
+      }
+      if (body.minOrderValue === null) {
+        next.minOrderValue = null;
+      } else if (typeof body.minOrderValue === 'number' && body.minOrderValue >= 0) {
+        next.minOrderValue = Math.round(body.minOrderValue);
+      }
+      if (typeof body.codEnabled === 'boolean') {
+        next.codEnabled = body.codEnabled;
+      }
+      if (body.codMaxAmount === null) {
+        next.codMaxAmount = null;
+      } else if (typeof body.codMaxAmount === 'number' && body.codMaxAmount > 0) {
+        next.codMaxAmount = Math.round(body.codMaxAmount);
+      }
+      if (typeof body.businessPhone === 'string' && body.businessPhone.trim()) {
+        next.businessPhone = formatIndianDisplayPhone(sanitizeText(body.businessPhone, 30));
+      }
+      if (typeof body.whatsappNumber === 'string' && body.whatsappNumber.replace(/\D/g, '').length >= 10) {
+        next.whatsappNumber = body.whatsappNumber.replace(/\D/g, '');
+        next.whatsappUrl = `https://wa.me/${next.whatsappNumber}`;
+      }
+      if (typeof body.openingHours === 'string' && body.openingHours.trim()) {
+        next.openingHours = sanitizeText(body.openingHours, 80);
       }
       if (typeof body.ownerEmail === 'string') {
         const cleanEmail = sanitizeText(body.ownerEmail, 120).toLowerCase();

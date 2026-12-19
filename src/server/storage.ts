@@ -71,9 +71,21 @@ export interface D1DatabaseLike {
   prepare: (query: string) => D1PreparedStatement;
 }
 
+export interface PriceHistoryEntry {
+  id: string;
+  productId: string;
+  previousCustomerPrice: number | null;
+  newCustomerPrice: number | null;
+  previousBulkPrice: number | null;
+  newBulkPrice: number | null;
+  changedByEmail: string;
+  createdAt: string;
+}
+
 export interface StoreSnapshot {
   config: BusinessConfig;
   products: ProductSeed[];
+  priceHistory: PriceHistoryEntry[];
   orders: TrackedOrder[];
   idempotencyMap: Record<string, string>;
   certificates: CertificateRecord[];
@@ -86,6 +98,7 @@ export interface StoreSnapshot {
   notificationOutbox: NotificationLogRecord[];
   portalNotifications: PortalNotification[];
   whatsappProcessedEvents: string[];
+  paymentProcessedEvents: string[];
   whatsappConsents: Record<string, WhatsAppConsentRecord>;
 }
 
@@ -98,9 +111,12 @@ export interface DataStore {
   listProducts(includeArchived?: boolean): Promise<ProductSeed[]>;
   getProductById(id: string): Promise<ProductSeed | null>;
   upsertProduct(product: ProductSeed): Promise<void>;
+  recordPriceHistory(entry: PriceHistoryEntry): Promise<void>;
+  listPriceHistory(limit?: number): Promise<PriceHistoryEntry[]>;
   reserveAndDeductStock(
     lines: { productId: string; quantity: number }[]
   ): Promise<{ ok: true } | { ok: false; error: string }>;
+  restoreStock(lines: { productId: string; quantity: number }[]): Promise<void>;
 
   // Orders & Idempotency
   findOrderByIdempotencyKey(key: string): Promise<TrackedOrder | null>;
@@ -152,9 +168,11 @@ export interface DataStore {
   listCertificates(): Promise<CertificateRecord[]>;
   saveCertificate(cert: CertificateRecord): Promise<void>;
 
-  // WhatsApp Webhook Idempotency & Consent
+  // WhatsApp & Payment Webhook Idempotency & Consent
   hasProcessedWhatsAppEvent(messageId: string): Promise<boolean>;
   markWhatsAppEventProcessed(messageId: string): Promise<void>;
+  hasProcessedPaymentEvent(eventId: string): Promise<boolean>;
+  markPaymentEventProcessed(eventId: string, orderId: string | null, eventType: string): Promise<void>;
   getWhatsAppConsent(phone: string): Promise<WhatsAppConsentRecord | null>;
   saveWhatsAppConsent(consent: WhatsAppConsentRecord): Promise<void>;
 }
@@ -173,6 +191,7 @@ function createInitialSnapshot(initialConfig?: Partial<BusinessConfig>): StoreSn
       ...INITIAL_PRODUCT_SEEDS.map((p) => ({ ...p })),
       ...ARCHIVED_LEGACY_PRODUCT_SEEDS.map((p) => ({ ...p })),
     ],
+    priceHistory: [],
     orders: [],
     idempotencyMap: {},
     certificates: INITIAL_CERTIFICATES.map((c) => ({ ...c })),
@@ -185,6 +204,7 @@ function createInitialSnapshot(initialConfig?: Partial<BusinessConfig>): StoreSn
     notificationOutbox: [],
     portalNotifications: [],
     whatsappProcessedEvents: [],
+    paymentProcessedEvents: [],
     whatsappConsents: {},
   };
 }
@@ -310,6 +330,27 @@ export class MemoryFileStore implements DataStore {
     }
     this.persist();
     return { ok: true };
+  }
+
+  async restoreStock(lines: { productId: string; quantity: number }[]): Promise<void> {
+    for (const line of lines) {
+      if (!line.productId || line.quantity <= 0) continue;
+      const target = this.state.products.find((p) => p.id === line.productId);
+      if (target) {
+        target.stockQuantity += line.quantity;
+      }
+    }
+    this.persist();
+  }
+
+  async recordPriceHistory(entry: PriceHistoryEntry): Promise<void> {
+    if (!Array.isArray(this.state.priceHistory)) this.state.priceHistory = [];
+    this.state.priceHistory = [entry, ...this.state.priceHistory].slice(0, 200);
+    this.persist();
+  }
+
+  async listPriceHistory(limit = 50): Promise<PriceHistoryEntry[]> {
+    return (this.state.priceHistory || []).slice(0, limit).map((e) => ({ ...e }));
   }
 
   async findOrderByIdempotencyKey(key: string): Promise<TrackedOrder | null> {
@@ -596,6 +637,29 @@ export class MemoryFileStore implements DataStore {
     }
   }
 
+  async hasProcessedPaymentEvent(eventId: string): Promise<boolean> {
+    return Array.isArray(this.state.paymentProcessedEvents)
+      ? this.state.paymentProcessedEvents.includes(eventId)
+      : false;
+  }
+
+  async markPaymentEventProcessed(
+    eventId: string,
+    _orderId: string | null,
+    _eventType: string
+  ): Promise<void> {
+    if (!Array.isArray(this.state.paymentProcessedEvents)) {
+      this.state.paymentProcessedEvents = [];
+    }
+    if (!this.state.paymentProcessedEvents.includes(eventId)) {
+      this.state.paymentProcessedEvents.push(eventId);
+      if (this.state.paymentProcessedEvents.length > 1000) {
+        this.state.paymentProcessedEvents = this.state.paymentProcessedEvents.slice(-1000);
+      }
+      this.persist();
+    }
+  }
+
   async getWhatsAppConsent(phone: string): Promise<WhatsAppConsentRecord | null> {
     return this.state.whatsappConsents[phone] ? { ...this.state.whatsappConsents[phone] } : null;
   }
@@ -698,7 +762,12 @@ export class D1DataStore implements DataStore {
       publishState: String(row.publish_state || 'published') as ProductSeed['publishState'],
       featured: Number(row.featured ?? 0) === 1,
       isExperimental: Number(row.is_experimental ?? 0) === 1,
-      imageKey: String(row.image_key || seedFallback.imageKey) as ProductSeed['imageKey'],
+      imageKey: String(row.image_key || row.image_url || seedFallback.imageKey) as ProductSeed['imageKey'],
+      bulkThresholdPacks:
+        row.bulk_threshold_packs !== null && row.bulk_threshold_packs !== undefined
+          ? Number(row.bulk_threshold_packs)
+          : null,
+      seasonalNote: row.seasonal_note ? String(row.seasonal_note) : undefined,
     };
   }
 
@@ -733,12 +802,13 @@ export class D1DataStore implements DataStore {
       .prepare(
         `INSERT INTO products (
           id, sku, name, slug, category, tier_label, short_description, detailed_description,
-          image_key, customer_price, bulk_retail_price, price_confirmed, pack_size, pack_label,
-          bulk_price_unspecified, requires_clarification, clarification_note, unit, net_quantity,
-          ingredients_summary, allergens_json, dietary_info, shelf_life, storage_instructions,
-          stock_quantity, min_order_quantity, lead_time_hours, featured, is_experimental,
-          is_active, publish_state, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          image_url, image_alt, image_key, customer_price, bulk_retail_price, price_confirmed,
+          pack_size, pack_label, bulk_price_unspecified, requires_clarification, clarification_note,
+          unit, net_quantity, ingredients_summary, allergens_json, cross_contamination_note,
+          dietary_info, shelf_life, storage_instructions, stock_quantity, min_order_quantity,
+          lead_time_hours, packaging_style, featured, is_experimental, is_active, publish_state,
+          bulk_threshold_packs, seasonal_note, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           name = excluded.name,
           category = excluded.category,
@@ -756,6 +826,8 @@ export class D1DataStore implements DataStore {
           featured = excluded.featured,
           is_active = excluded.is_active,
           publish_state = excluded.publish_state,
+          bulk_threshold_packs = excluded.bulk_threshold_packs,
+          seasonal_note = excluded.seasonal_note,
           updated_at = excluded.updated_at`
       )
       .bind(
@@ -764,9 +836,11 @@ export class D1DataStore implements DataStore {
         product.name,
         product.slug,
         product.category,
-        product.tierLabel,
+        product.tierLabel || null,
         product.shortDescription,
         product.detailedDescription,
+        product.imageKey,
+        product.imageAlt,
         product.imageKey,
         product.customerPrice,
         product.bulkRetailPrice ?? 0,
@@ -780,19 +854,73 @@ export class D1DataStore implements DataStore {
         product.netQuantity,
         product.ingredientsSummary,
         JSON.stringify(product.allergens || []),
+        product.crossContaminationNote || 'Prepared in a small-batch kitchen.',
         product.dietaryInfo,
         product.shelfLife,
         product.storageInstructions,
         product.stockQuantity,
         product.minOrderQuantity,
         product.leadTimeHours,
+        product.packagingStyle || 'Sealed artisan pack',
         product.featured ? 1 : 0,
         product.isExperimental ? 1 : 0,
         product.isActive ? 1 : 0,
         product.publishState,
+        product.bulkThresholdPacks ?? null,
+        product.seasonalNote || null,
         now
       )
       .run();
+  }
+
+  async restoreStock(lines: { productId: string; quantity: number }[]): Promise<void> {
+    const now = new Date().toISOString();
+    for (const line of lines) {
+      if (!line.productId || line.quantity <= 0) continue;
+      await this.db
+        .prepare('UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ? WHERE id = ?')
+        .bind(line.quantity, now, line.productId)
+        .run();
+    }
+  }
+
+  async recordPriceHistory(entry: PriceHistoryEntry): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO product_price_history (
+          id, product_id, previous_customer_price, new_customer_price,
+          previous_bulk_price, new_bulk_price, changed_by_email, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        entry.id,
+        entry.productId,
+        entry.previousCustomerPrice,
+        entry.newCustomerPrice,
+        entry.previousBulkPrice,
+        entry.newBulkPrice,
+        entry.changedByEmail,
+        entry.createdAt
+      )
+      .run();
+  }
+
+  async listPriceHistory(limit = 50): Promise<PriceHistoryEntry[]> {
+    const { results } = await this.db
+      .prepare('SELECT * FROM product_price_history ORDER BY created_at DESC LIMIT ?')
+      .bind(limit)
+      .all<Record<string, unknown>>();
+    return (results || []).map((row) => ({
+      id: String(row.id),
+      productId: String(row.product_id),
+      previousCustomerPrice:
+        row.previous_customer_price !== null ? Number(row.previous_customer_price) : null,
+      newCustomerPrice: row.new_customer_price !== null ? Number(row.new_customer_price) : null,
+      previousBulkPrice: row.previous_bulk_price !== null ? Number(row.previous_bulk_price) : null,
+      newBulkPrice: row.new_bulk_price !== null ? Number(row.new_bulk_price) : null,
+      changedByEmail: String(row.changed_by_email),
+      createdAt: String(row.created_at),
+    }));
   }
 
   async reserveAndDeductStock(
@@ -827,7 +955,7 @@ export class D1DataStore implements DataStore {
   }
 
   private mapOrderRow(row: Record<string, unknown>): TrackedOrder {
-    const phone = String(row.phone || '');
+    const phone = String(row.customer_phone || row.phone || '');
     return {
       orderId: String(row.order_id),
       trackingToken: row.tracking_token ? String(row.tracking_token) : undefined,
@@ -839,6 +967,14 @@ export class D1DataStore implements DataStore {
       locality: String(row.locality || ''),
       pincode: row.pincode ? String(row.pincode) : undefined,
       address: row.address ? String(row.address) : undefined,
+      landmark: row.landmark ? String(row.landmark) : undefined,
+      deliverySlot: row.delivery_slot ? String(row.delivery_slot) : undefined,
+      policyAccepted: row.policy_accepted !== undefined ? Number(row.policy_accepted) === 1 : true,
+      courierTrackingRef: row.courier_tracking_ref ? String(row.courier_tracking_ref) : undefined,
+      source: (row.source ? String(row.source) : 'web') as TrackedOrder['source'],
+      assignedTo: row.assigned_to ? String(row.assigned_to) : undefined,
+      razorpayOrderId: row.razorpay_order_id ? String(row.razorpay_order_id) : undefined,
+      razorpayPaymentId: row.razorpay_payment_id ? String(row.razorpay_payment_id) : undefined,
       createdAt: String(row.created_at),
       requiredDate: String(row.required_date || 'Earliest Fresh Batch'),
       pricingTier: row.pricing_tier === 'bulk' ? 'bulk' : 'customer',
@@ -875,26 +1011,31 @@ export class D1DataStore implements DataStore {
     await this.db
       .prepare(
         `INSERT INTO orders (
-          order_id, idempotency_key, tracking_token, customer_name, phone, phone_last4,
-          customer_email, fulfillment_type, locality, pincode, address, required_date,
-          pricing_tier, subtotal, delivery_fee, grand_total, savings, wrapper_preference,
-          payment_method, payment_status, payment_reference, notes, gift_card_json,
-          current_stage, batch_note, notification_email, items_json, audit_history_json,
-          notification_history_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          order_id, idempotency_key, tracking_token, customer_name, customer_phone, phone_last4,
+          customer_email, fulfillment_type, locality, pincode, address, landmark, delivery_slot,
+          policy_accepted, source, required_date, pricing_tier, subtotal, delivery_fee, grand_total,
+          savings, wrapper_preference, payment_method, payment_status, payment_reference,
+          razorpay_order_id, razorpay_payment_id, notes, gift_card_json, current_stage, batch_note,
+          notification_email, items_json, audit_history_json, notification_history_json,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         order.orderId,
         idempotencyKey || null,
-        order.trackingToken || null,
+        order.trackingToken || order.orderId,
         order.customerName,
         order.phone,
-        order.phoneLast4,
+        order.phoneLast4 || order.phone.replace(/\D/g, '').slice(-4),
         order.customerEmail || null,
         order.fulfillmentType,
         order.locality,
         order.pincode || null,
         order.address || null,
+        order.landmark || null,
+        order.deliverySlot || null,
+        order.policyAccepted === false ? 0 : 1,
+        order.source || 'web',
         order.requiredDate,
         order.pricingTier,
         order.subtotal,
@@ -905,6 +1046,8 @@ export class D1DataStore implements DataStore {
         order.paymentMethod,
         order.paymentStatus,
         order.paymentReference || null,
+        order.razorpayOrderId || null,
+        order.razorpayPaymentId || null,
         order.notes || null,
         order.giftCard ? JSON.stringify(order.giftCard) : null,
         order.currentStage,
@@ -940,6 +1083,7 @@ export class D1DataStore implements DataStore {
       .prepare(
         `UPDATE orders SET
           current_stage = ?, batch_note = ?, payment_status = ?, payment_reference = ?,
+          razorpay_order_id = ?, razorpay_payment_id = ?, assigned_to = ?, courier_tracking_ref = ?,
           refund_reason = ?, refunded_at = ?, notification_email = ?,
           audit_history_json = ?, notification_history_json = ?, updated_at = ?
         WHERE order_id = ?`
@@ -949,6 +1093,10 @@ export class D1DataStore implements DataStore {
         order.batchNote,
         order.paymentStatus,
         order.paymentReference || null,
+        order.razorpayOrderId || null,
+        order.razorpayPaymentId || null,
+        order.assignedTo || null,
+        order.courierTrackingRef || null,
         order.refundReason || null,
         order.refundedAt || null,
         order.notificationEmail || null,
@@ -1592,6 +1740,27 @@ export class D1DataStore implements DataStore {
     await this.db
       .prepare('INSERT OR IGNORE INTO whatsapp_events (message_id, processed_at) VALUES (?, ?)')
       .bind(messageId, new Date().toISOString())
+      .run();
+  }
+
+  async hasProcessedPaymentEvent(eventId: string): Promise<boolean> {
+    const row = await this.db
+      .prepare('SELECT event_id FROM payment_webhook_events WHERE event_id = ?')
+      .bind(eventId)
+      .first();
+    return Boolean(row);
+  }
+
+  async markPaymentEventProcessed(
+    eventId: string,
+    orderId: string | null,
+    eventType: string
+  ): Promise<void> {
+    await this.db
+      .prepare(
+        'INSERT OR IGNORE INTO payment_webhook_events (event_id, provider, order_id, event_type, processed_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .bind(eventId, 'razorpay', orderId, eventType, new Date().toISOString())
       .run();
   }
 

@@ -16,7 +16,7 @@ export const HomeFAQ: React.FC = () => {
       q: 'How does bulk pack pricing work?',
       a: businessConfig.bulkMinPacks
         ? `Bulk pack pricing applies automatically when you order ${businessConfig.bulkMinPacks} or more eligible packs. You can also submit an event or retailer enquiry on our Bulk Orders page.`
-        : 'Bulk pack rates are available for events, cafés, return gifts, and retail stockists. Minimum pack thresholds are confirmed directly with the studio via our Bulk Orders page or WhatsApp (+91 8121216789).',
+        : `Bulk pack rates are available for events, cafés, return gifts, and retail stockists. Minimum pack thresholds are confirmed directly with the studio via our Bulk Orders page or WhatsApp (${businessConfig.businessPhone}).`,
     },
     {
       q: 'How do local delivery and studio pickup work in Visakhapatnam?',

@@ -19,10 +19,12 @@ import {
   Phone,
   AlertCircle,
   Loader2,
+  Download,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { OrderStatusStage, TrackedOrder } from '../../types/index.ts';
 import { GIFT_CARD_THEMES, ORDER_STAGE_FLOW } from '../../utils/commerce.ts';
+import { downloadOrderDocument, resolveCustomerDocumentKind } from '../../utils/invoice.ts';
 
 const STAGE_META: {
   id: OrderStatusStage;
@@ -337,6 +339,9 @@ export const OrderTracking: React.FC = () => {
                       >
                         {matchedOrder.currentStage}
                       </span>
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white border border-[#C4A477]/45 text-[#593829]">
+                        Payment: {matchedOrder.paymentStatus}
+                      </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#382018]/85">
                       <span>
@@ -346,6 +351,14 @@ export const OrderTracking: React.FC = () => {
                         <MapPin className="w-3.5 h-3.5 text-[#593829]" />
                         {matchedOrder.locality}
                       </span>
+                      {matchedOrder.deliverySlot && (
+                        <span>Slot: {matchedOrder.deliverySlot}</span>
+                      )}
+                      {matchedOrder.courierTrackingRef && (
+                        <span className="font-mono text-[#21130F]">
+                          Courier Ref: {matchedOrder.courierTrackingRef}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-[#593829]" />
                         {new Date(matchedOrder.createdAt).toLocaleString()}
@@ -353,14 +366,35 @@ export const OrderTracking: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="text-left md:text-right">
-                    <span className="text-[11px] uppercase tracking-wider text-[#593829] block">
-                      Total
-                    </span>
-                    <span className="text-xl font-bold font-mono text-[#21130F] tabular-nums">
-                      {businessConfig.currencySymbol}
-                      {matchedOrder.grandTotal}
-                    </span>
+                  <div className="flex items-center md:flex-col md:items-end justify-between gap-2">
+                    <div className="text-left md:text-right">
+                      <span className="text-[11px] uppercase tracking-wider text-[#593829] block">
+                        Total
+                      </span>
+                      <span className="text-xl font-bold font-mono text-[#21130F] tabular-nums">
+                        {businessConfig.currencySymbol}
+                        {matchedOrder.grandTotal}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const kind = resolveCustomerDocumentKind(matchedOrder);
+                        downloadOrderDocument(matchedOrder, kind, businessConfig);
+                        showToast(`Downloaded order ${kind} document.`);
+                      }}
+                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white hover:bg-[#EFE4D4] border border-[#C4A477]/60 text-[#21130F] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#593829]" />
+                      <span>
+                        Download{' '}
+                        {resolveCustomerDocumentKind(matchedOrder) === 'receipt'
+                          ? 'Paid Receipt'
+                          : resolveCustomerDocumentKind(matchedOrder) === 'invoice'
+                          ? 'Invoice'
+                          : 'Acknowledgement'}
+                      </span>
+                    </button>
                   </div>
                 </div>
 

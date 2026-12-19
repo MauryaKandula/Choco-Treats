@@ -97,6 +97,11 @@ export interface TrackedOrder {
   locality: string;
   pincode?: string;
   address?: string;
+  landmark?: string;
+  deliverySlot?: string;
+  policyAccepted?: boolean;
+  courierTrackingRef?: string;
+  source?: 'web' | 'whatsapp_manual' | 'phone_manual';
   createdAt: string;
   requiredDate: string;
   pricingTier: PricingTier;
@@ -171,6 +176,8 @@ export interface ChocolateProduct {
   isExperimental: boolean;
   isActive: boolean;
   publishState: 'published' | 'draft' | 'archived';
+  bulkThresholdPacks?: number | null;
+  seasonalNote?: string;
   seoTitle?: string;
   seoDescription?: string;
 }
@@ -347,6 +354,9 @@ export interface BusinessConfig {
   bulkMinPacks: number | null;
   localDeliveryFee: number | null;
   freeDeliveryThreshold: number | null;
+  minOrderValue?: number | null;
+  codEnabled?: boolean;
+  codMaxAmount?: number | null;
   serviceableCity: string;
   serviceablePincodes: string[];
   currencySymbol: string;

@@ -148,8 +148,22 @@ export const Footer: React.FC = () => {
 
         {/* Bottom Copyright & Discreet Admin Portal Link */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#EFE4D4]/65">
-          <div>
-            © {new Date().getFullYear()} {businessConfig.brandName} · chocobyammu.com · Visakhapatnam, India.
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1">
+            <span>
+              © {new Date().getFullYear()} {businessConfig.brandName} · chocobyammu.com · Visakhapatnam, India.
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Built by{' '}
+              <a
+                href="https://mauryakandula.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#C4A477] hover:text-[#FAF5EC] underline underline-offset-2 transition-colors"
+              >
+                Maurya Kandula
+              </a>
+            </span>
           </div>
 
           <button

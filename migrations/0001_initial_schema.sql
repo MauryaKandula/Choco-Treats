@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS products (
   featured INTEGER NOT NULL DEFAULT 0,
   is_experimental INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1,
-  publish_state TEXT NOT NULL DEFAULT 'published' CHECK (publish_state IN ('draft', 'published')),
+  publish_state TEXT NOT NULL DEFAULT 'published' CHECK (publish_state IN ('draft', 'published', 'archived')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

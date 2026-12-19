@@ -287,7 +287,7 @@ export const INITIAL_PRODUCT_SEEDS: ProductSeed[] = [
     shortDescription:
       '50-piece foil-wrapped coffee & coffee crunch pack (₹700 regular / ₹600 bulk). Enquire to confirm single-flavour or mixed pack.',
     detailedDescription:
-      'Listed in the studio price sheet as Coffee Chocolate & Coffee Crunch Chocolate — Pack of 50 at ₹700 regular (₹600 bulk). Direct online checkout is paused until the owner confirms whether this SKU is sold as separate single-flavour 50-piece packs or a mixed 50-piece assortment. Enquire directly via WhatsApp (+91 8121216789) to reserve.',
+      'Listed in the studio price sheet as Coffee Chocolate & Coffee Crunch Chocolate — Pack of 50 at ₹700 regular (₹600 bulk). Direct online checkout is paused until the owner confirms whether this SKU is sold as separate single-flavour 50-piece packs or a mixed 50-piece assortment. Enquire directly via WhatsApp (+91 8977927589) to reserve.',
     imageKey: 'coffeeChocolates',
     galleryKeys: ['coffeeChocolates', 'coffeeChocolatePacking'],
     imageAlt:
@@ -433,15 +433,18 @@ export const DEFAULT_BUSINESS_CONFIG: BusinessConfig = {
   // Pending owner email verification — kept empty so outdated unverified addresses are hidden publicly
   ownerEmail: '',
   emailConfirmed: false,
-  businessPhone: '+91 8121216789',
-  whatsappNumber: '918121216789',
-  whatsappUrl: 'https://wa.me/918121216789',
+  businessPhone: '+91 8977927589',
+  whatsappNumber: '918977927589',
+  whatsappUrl: 'https://wa.me/918977927589',
   showConfirmedPrices: true,
   // Bulk minimum threshold not yet confirmed in price sheet — configurable by owner in /admin
   bulkMinPacks: null,
   // Delivery charges not invented — confirmed on enquiry or configured by owner in /admin
   localDeliveryFee: null,
   freeDeliveryThreshold: null,
+  minOrderValue: null,
+  codEnabled: true,
+  codMaxAmount: null,
   serviceableCity: 'Visakhapatnam, Andhra Pradesh',
   serviceablePincodes: [
     '530001',
@@ -457,7 +460,7 @@ export const DEFAULT_BUSINESS_CONFIG: BusinessConfig = {
     '531149',
   ],
   currencySymbol: '₹',
-  // Safe pre-launch defaults (Phase 7)
+  // Safe pre-launch defaults
   releaseMode: 'production_preview',
   featureFlags: {
     enableCommercialOrdering: false,

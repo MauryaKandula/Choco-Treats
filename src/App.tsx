@@ -193,47 +193,74 @@ const MainContent: React.FC = () => {
       <Navbar />
 
       <main className="flex-1 pb-24 md:pb-0">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            variants={pageVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {activeTab === 'home' && (
-              <div>
-                <Hero />
-                <RevealSection>
-                  <FlavorShowcase />
-                </RevealSection>
-                <RevealSection>
-                  <PackagingShowcase />
-                </RevealSection>
-                <RevealSection>
-                  <HomeBulkAndStoryBand />
-                </RevealSection>
-                <RevealSection>
-                  <HomeFAQ />
-                </RevealSection>
-              </div>
-            )}
+        {businessConfig.featureFlags.maintenanceMode && activeTab !== 'admin' ? (
+          <section className="py-20 px-4 text-center max-w-xl mx-auto space-y-4">
+            <p className="text-xs uppercase tracking-[0.2em] text-[#593829] font-semibold">
+              Scheduled Maintenance
+            </p>
+            <h1 className="text-3xl font-serif-luxury font-bold text-[#21130F]">
+              Our Kitchen Storefront Is Temporarily Updating
+            </h1>
+            <p className="text-sm text-[#382018]/85 leading-relaxed">
+              Online ordering and browsing are briefly paused while our Visakhapatnam studio completes
+              scheduled updates. You can still reach us directly by phone or WhatsApp at{' '}
+              <strong className="font-mono">{businessConfig.businessPhone}</strong>.
+            </p>
+            <div className="pt-2 flex flex-wrap justify-center gap-3">
+              <a
+                href={businessConfig.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-2"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp Studio</span>
+              </a>
+            </div>
+          </section>
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {activeTab === 'home' && (
+                <div>
+                  <Hero />
+                  <RevealSection>
+                    <FlavorShowcase />
+                  </RevealSection>
+                  <RevealSection>
+                    <PackagingShowcase />
+                  </RevealSection>
+                  <RevealSection>
+                    <HomeBulkAndStoryBand />
+                  </RevealSection>
+                  <RevealSection>
+                    <HomeFAQ />
+                  </RevealSection>
+                </div>
+              )}
 
-            <Suspense fallback={<RouteFallback />}>
-              {activeTab === 'shop' && <ShopCatalog />}
-              {activeTab === 'customize' && <CustomBoxBuilder />}
-              {activeTab === 'story' && <OurStoryView />}
-              {activeTab === 'bulk' && <BulkRetailView />}
-              {activeTab === 'track' && <OrderTracking />}
-              {activeTab === 'certifications' && <CertificationsView />}
-              {activeTab === 'legal' && <LegalPagesView />}
-              {activeTab === 'contact' && <ContactView />}
-              {activeTab === 'admin' && <AdminDashboard />}
-              {activeTab === 'not-found' && <NotFoundView />}
-            </Suspense>
-          </motion.div>
-        </AnimatePresence>
+              <Suspense fallback={<RouteFallback />}>
+                {activeTab === 'shop' && <ShopCatalog />}
+                {activeTab === 'customize' && <CustomBoxBuilder />}
+                {activeTab === 'story' && <OurStoryView />}
+                {activeTab === 'bulk' && <BulkRetailView />}
+                {activeTab === 'track' && <OrderTracking />}
+                {activeTab === 'certifications' && <CertificationsView />}
+                {activeTab === 'legal' && <LegalPagesView />}
+                {activeTab === 'contact' && <ContactView />}
+                {activeTab === 'admin' && <AdminDashboard />}
+                {activeTab === 'not-found' && <NotFoundView />}
+              </Suspense>
+            </motion.div>
+          </AnimatePresence>
+        )}
       </main>
 
       <Footer />

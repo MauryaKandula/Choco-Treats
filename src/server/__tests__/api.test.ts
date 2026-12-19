@@ -3,12 +3,15 @@ import { ApiEnv, ApiOptions, handleApiRequest } from '../coreApi.ts';
 import { MemoryFileStore } from '../storage.ts';
 import { generateTotpCode, hmacSha256Hex } from '../crypto.ts';
 import { processNotificationOutbox } from '../notifications.ts';
+import { buildOrderDocumentHtml, resolveCustomerDocumentKind } from '../../utils/invoice.ts';
+import { DEFAULT_BUSINESS_CONFIG } from '../../data/catalogSeed.ts';
 
 function makeEnv(overrides: Partial<ApiEnv> = {}): ApiEnv {
   return {
     APP_URL: 'https://chocobyammu.com',
     RELEASE_MODE: 'live_commercial',
-    BUSINESS_ORDER_PHONE: '+918121216789',
+    BUSINESS_ORDER_PHONE: '+918977927589',
+    BUSINESS_WHATSAPP_NUMBER: '918977927589',
     BUSINESS_OWNER_EMAIL: '',
     OWNER_BOOTSTRAP_TOKEN: 'test-bootstrap-secret-99999',
     SESSION_SECRET: 'test-session-secret-abcdef123456',
@@ -740,5 +743,288 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
     const verifiedData = await goodVerify.json();
     expect(verifiedData.order.paymentStatus).toBe('paid');
     expect(verifiedData.order.currentStage).toBe('Confirmed');
+  });
+
+  it('enforces official +91 8977927589 contact, delivery PINs, policy checkbox, minOrderValue, COD cap, manual orders, stock restore, webhooks, and price history', async () => {
+    const store = new MemoryFileStore();
+    const env = makeEnv({
+      ENABLE_ONLINE_PAYMENTS: 'true',
+      RAZORPAY_KEY_ID: 'rzp_test_123',
+      RAZORPAY_KEY_SECRET: 'rzp_secret_789',
+      RAZORPAY_WEBHOOK_SECRET: 'rzp_webhook_secret_abc',
+    });
+
+    // 1. Verify updated official phone/WhatsApp and absence of deprecated 8121216789
+    const cfgRes = await callApi(makeReq('/api/config'), store, env);
+    const cfgJson = await cfgRes.json();
+    expect(cfgJson.config.businessPhone).toContain('8977927589');
+    expect(cfgJson.config.whatsappUrl).toBe('https://wa.me/918977927589');
+    expect(JSON.stringify(cfgJson.config)).not.toContain('8121216789');
+
+    // 2. Policy acknowledgement required (policyAccepted: false -> 400)
+    const noPolicyRes = await callApi(
+      makeReq('/api/orders', {
+        method: 'POST',
+        body: {
+          customerName: 'Ananya',
+          phone: '9876543210',
+          fulfillmentType: 'pickup',
+          locality: 'Siripuram',
+          policyAccepted: false,
+          items: [{ productId: 'berry-white-chocolate', quantity: 1 }],
+        },
+      }),
+      store,
+      env
+    );
+    expect(noPolicyRes.status).toBe(400);
+
+    // 3. Reject non-serviceable Visakhapatnam PIN code on delivery
+    const badPinRes = await callApi(
+      makeReq('/api/orders', {
+        method: 'POST',
+        body: {
+          customerName: 'Ananya',
+          phone: '9876543210',
+          fulfillmentType: 'delivery',
+          locality: 'Hyderabad',
+          pincode: '500001',
+          items: [{ productId: 'berry-white-chocolate', quantity: 1 }],
+        },
+      }),
+      store,
+      env
+    );
+    expect(badPinRes.status).toBe(400);
+
+    // 4. Bootstrap Owner, configure minOrderValue=120 & codMaxAmount=300
+    const bootRes = await callApi(
+      makeReq('/api/admin/bootstrap', {
+        method: 'POST',
+        body: {
+          bootstrapToken: env.OWNER_BOOTSTRAP_TOKEN,
+          email: 'owner@chocobyammu.com',
+          displayName: 'Amanya',
+          password: 'OwnerStrongPassword!2026',
+        },
+      }),
+      store,
+      env
+    );
+    const boot = await bootRes.json();
+    const ownerCookie = extractSessionCookie(bootRes);
+    const ownerCsrf = boot.csrfToken;
+
+    const cfgPatchRes = await callApi(
+      makeReq('/api/admin/config', {
+        method: 'PATCH',
+        cookie: ownerCookie,
+        headers: { 'X-CSRF-Token': ownerCsrf },
+        body: { minOrderValue: 120, codEnabled: true, codMaxAmount: 300 },
+      }),
+      store,
+      env
+    );
+    expect(cfgPatchRes.status).toBe(200);
+
+    // Order below ₹120 blocked; COD above ₹300 blocked
+    const underMinRes = await callApi(
+      makeReq('/api/orders', {
+        method: 'POST',
+        body: {
+          customerName: 'Rohan',
+          phone: '9876543210',
+          fulfillmentType: 'pickup',
+          locality: 'MVP Colony',
+          items: [{ productId: 'dry-fruits-chocolate', quantity: 1 }], // ₹60
+        },
+      }),
+      store,
+      env
+    );
+    expect(underMinRes.status).toBe(400);
+
+    const overCodRes = await callApi(
+      makeReq('/api/orders', {
+        method: 'POST',
+        body: {
+          customerName: 'Rohan',
+          phone: '9876543210',
+          fulfillmentType: 'delivery',
+          locality: 'MVP Colony',
+          pincode: '530017',
+          paymentMethod: 'upi_on_delivery',
+          items: [{ productId: 'white-chocolate-strips', quantity: 3 }], // ₹360 > ₹300 COD cap
+        },
+      }),
+      store,
+      env
+    );
+    expect(overCodRes.status).toBe(400);
+
+    // 5. Manual WhatsApp Order creation + stock deduction + cancellation stock restore
+    const prodBefore = await store.getProductById('dry-fruits-chocolate');
+    const stockBefore = prodBefore?.stockQuantity || 50;
+
+    const manualRes = await callApi(
+      makeReq('/api/admin/orders/manual', {
+        method: 'POST',
+        cookie: ownerCookie,
+        headers: { 'X-CSRF-Token': ownerCsrf },
+        body: {
+          customerName: 'Kiran',
+          phone: '9888776655',
+          fulfillmentType: 'delivery',
+          locality: 'Siripuram',
+          pincode: '530003',
+          source: 'whatsapp_manual',
+          items: [{ productId: 'dry-fruits-chocolate', quantity: 4 }],
+        },
+      }),
+      store,
+      env
+    );
+    expect(manualRes.status).toBe(201);
+    const { order: manualOrd } = await manualRes.json();
+    expect(manualOrd.source).toBe('whatsapp_manual');
+    expect(manualOrd.grandTotal).toBe(240);
+    expect((await store.getProductById('dry-fruits-chocolate'))?.stockQuantity).toBe(stockBefore - 4);
+
+    // Update dispatch ref & mark Paid, then Cancel to test stock restoration
+    const dispRes = await callApi(
+      makeReq(`/api/admin/orders/${manualOrd.orderId}/status`, {
+        method: 'PATCH',
+        cookie: ownerCookie,
+        headers: { 'X-CSRF-Token': ownerCsrf },
+        body: {
+          assignedTo: 'Rider-1',
+          courierTrackingRef: 'VIZAG-LOC-09',
+          paymentStatus: 'paid',
+          status: 'Cancelled',
+          note: 'Customer rescheduled',
+        },
+      }),
+      store,
+      env
+    );
+    expect(dispRes.status).toBe(200);
+    const cancelledData = await dispRes.json();
+    expect(cancelledData.order.assignedTo).toBe('Rider-1');
+    expect(cancelledData.order.courierTrackingRef).toBe('VIZAG-LOC-09');
+    expect((await store.getProductById('dry-fruits-chocolate'))?.stockQuantity).toBe(stockBefore);
+
+    // 6. Product creation + Price History tracking
+    const createProdRes = await callApi(
+      makeReq('/api/admin/products', {
+        method: 'POST',
+        cookie: ownerCookie,
+        headers: { 'X-CSRF-Token': ownerCsrf },
+        body: {
+          name: 'Hazelnut Bite Box',
+          sku: 'CBA-HZ-04',
+          category: 'nuts',
+          packSize: 4,
+          customerPrice: 140,
+          bulkRetailPrice: 110,
+          stockQuantity: 15,
+          publishState: 'published',
+          priceConfirmed: true,
+        },
+      }),
+      store,
+      env
+    );
+    expect(createProdRes.status).toBe(201);
+
+    await callApi(
+      makeReq('/api/admin/products/hazelnut-bite-box', {
+        method: 'PATCH',
+        cookie: ownerCookie,
+        headers: { 'X-CSRF-Token': ownerCsrf },
+        body: { customerPrice: 150 },
+      }),
+      store,
+      env
+    );
+    const priceHistory = (await store.listPriceHistory(50)).filter(
+      (p) => p.productId === 'hazelnut-bite-box'
+    );
+    expect(priceHistory).toHaveLength(1);
+    expect(priceHistory[0].previousCustomerPrice).toBe(140);
+    expect(priceHistory[0].newCustomerPrice).toBe(150);
+
+    // 7. Razorpay webhook payment.captured + duplicate event dedupe
+    const rzpOrdRes = await callApi(
+      makeReq('/api/orders', {
+        method: 'POST',
+        body: {
+          customerName: 'Neha',
+          phone: '9777666555',
+          fulfillmentType: 'delivery',
+          locality: 'Beach Road',
+          pincode: '530002',
+          paymentMethod: 'razorpay_online',
+          items: [{ productId: 'white-chocolate-strips', quantity: 2 }], // ₹240
+        },
+      }),
+      store,
+      env
+    );
+    expect(rzpOrdRes.status).toBe(201);
+    const { order: rzpOrder } = await rzpOrdRes.json();
+
+    const webhookBody = JSON.stringify({
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_Webhook99',
+            order_id: 'order_Webhook99',
+            amount: 24000,
+            currency: 'INR',
+            notes: { orderId: rzpOrder.orderId },
+          },
+        },
+      },
+    });
+    const webhookSig = await hmacSha256Hex(env.RAZORPAY_WEBHOOK_SECRET!, webhookBody);
+    const wh1 = await callApi(
+      makeReq('/api/webhooks/razorpay', {
+        method: 'POST',
+        headers: {
+          'x-razorpay-signature': webhookSig,
+          'x-razorpay-event-id': 'evt_rzp_001',
+        },
+        body: webhookBody,
+      }),
+      store,
+      env
+    );
+    expect(wh1.status).toBe(200);
+    const refreshedRzp = await store.getOrderById(rzpOrder.orderId);
+    expect(refreshedRzp?.paymentStatus).toBe('paid');
+    expect(refreshedRzp?.currentStage).toBe('Confirmed');
+
+    const whDup = await callApi(
+      makeReq('/api/webhooks/razorpay', {
+        method: 'POST',
+        headers: {
+          'x-razorpay-signature': webhookSig,
+          'x-razorpay-event-id': 'evt_rzp_001',
+        },
+        body: webhookBody,
+      }),
+      store,
+      env
+    );
+    const dupJson = await whDup.json();
+    expect(dupJson.duplicatePrevented).toBe(true);
+
+    // 8. Invoice & Paid Receipt document rendering check
+    expect(resolveCustomerDocumentKind(refreshedRzp!)).toBe('receipt');
+    const htmlDoc = buildOrderDocumentHtml(refreshedRzp!, 'receipt', DEFAULT_BUSINESS_CONFIG);
+    expect(htmlDoc).toContain('Paid Payment Receipt');
+    expect(htmlDoc).toContain('+91 8977927589');
+    expect(htmlDoc).not.toContain('8121216789');
   });
 });

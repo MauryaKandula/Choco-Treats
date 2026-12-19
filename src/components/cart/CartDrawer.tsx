@@ -9,6 +9,8 @@ import {
   validateVisakhapatnamPincode,
 } from '../../utils/commerce.ts';
 import { GiftCardBuilder } from './GiftCardBuilder.tsx';
+import { downloadOrderDocument } from '../../utils/invoice.ts';
+import { TrackedOrder } from '../../types/index.ts';
 import {
   X,
   Plus,
@@ -23,6 +25,8 @@ import {
   AlertCircle,
   ShieldCheck,
   Loader2,
+  Download,
+  CreditCard,
 } from 'lucide-react';
 
 export const CartDrawer: React.FC = () => {
@@ -43,12 +47,13 @@ export const CartDrawer: React.FC = () => {
     businessConfig,
     showToast,
     setActiveTab,
+    openLegalPolicy,
     submitCheckoutOrder,
   } = useApp();
 
   const [fulfillmentType, setFulfillmentType] = useState<'delivery' | 'pickup'>('delivery');
   const [paymentMethod, setPaymentMethod] = useState<
-    'whatsapp_confirm' | 'upi_on_delivery' | 'cash_on_pickup'
+    'whatsapp_confirm' | 'upi_on_delivery' | 'cash_on_pickup' | 'razorpay_online'
   >('whatsapp_confirm');
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -56,15 +61,20 @@ export const CartDrawer: React.FC = () => {
   const [locality, setLocality] = useState('');
   const [pincode, setPincode] = useState('');
   const [address, setAddress] = useState('');
+  const [landmark, setLandmark] = useState('');
   const [preferredDate, setPreferredDate] = useState('');
+  const [deliverySlot, setDeliverySlot] = useState('Morning (10 AM – 1 PM)');
   const [wrapperPreference, setWrapperPreference] = useState(WRAPPER_OPTIONS[0].name);
   const [orderNotes, setOrderNotes] = useState('');
+  const [policyAccepted, setPolicyAccepted] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [generatedMessage, setGeneratedMessage] = useState<string | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<TrackedOrder | null>(null);
   const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
   const [createdPhoneLast4, setCreatedPhoneLast4] = useState<string | null>(null);
+  const [razorpayIntentRef, setRazorpayIntentRef] = useState<string | null>(null);
 
   const idempotencyKeyRef = useRef<string>(
     `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -85,6 +95,17 @@ export const CartDrawer: React.FC = () => {
     pincode.trim().length >= 6
       ? validateVisakhapatnamPincode(pincode, businessConfig.serviceablePincodes)
       : null;
+
+  const minOrderShortfall =
+    typeof businessConfig.minOrderValue === 'number' &&
+    businessConfig.minOrderValue > 0 &&
+    totals.activeSubtotal < businessConfig.minOrderValue
+      ? businessConfig.minOrderValue - totals.activeSubtotal
+      : 0;
+
+  const isCodAvailable =
+    businessConfig.codEnabled !== false &&
+    (!businessConfig.codMaxAmount || totals.grandTotal <= businessConfig.codMaxAmount);
 
   const isOrderingDisabled =
     businessConfig.releaseMode === 'production_preview' ||
@@ -113,7 +134,7 @@ export const CartDrawer: React.FC = () => {
       fulfillmentType === 'delivery'
         ? `${locality.trim() || 'Visakhapatnam'}${pincode.trim() ? ` (${pincode.trim()})` : ''}${
             address.trim() ? ` — ${address.trim()}` : ''
-          }`
+          }${landmark.trim() ? ` [Landmark: ${landmark.trim()}]` : ''}`
         : 'Self Pickup (Choco by Ammu, Visakhapatnam)';
 
     const giftCardSection = formatGiftCardSummary(giftCard);
@@ -134,7 +155,7 @@ export const CartDrawer: React.FC = () => {
       `Customer: ${customerName.trim() || 'Guest Customer'}`,
       `Mobile: ${phone.trim() || 'Not provided'}`,
       `Fulfilment: ${localityLine}`,
-      `Requested Date: ${preferredDate || 'Earliest Fresh Batch'}`,
+      `Requested Date: ${preferredDate || 'Earliest Fresh Batch'} (${deliverySlot})`,
       ``,
       `Items (${cartCount} packs · ${cartPiecesCount} chocolates):`,
       itemsSummary,
@@ -160,11 +181,32 @@ export const CartDrawer: React.FC = () => {
     if (!phoneResult.valid) {
       return 'Please enter a valid 10-digit Indian mobile number.';
     }
+    if (minOrderShortfall > 0) {
+      return `Minimum order value is ₹${businessConfig.minOrderValue}. Add ₹${minOrderShortfall} more or send an enquiry via WhatsApp.`;
+    }
     if (fulfillmentType === 'delivery' && !locality.trim()) {
       return 'Please specify your delivery locality in Visakhapatnam.';
     }
+    if (
+      fulfillmentType === 'delivery' &&
+      pincode.trim() &&
+      (!/^\d{6}$/.test(pincode.trim()) ||
+        (pincodeValidation && !pincodeValidation.serviceable))
+    ) {
+      return `PIN code ${pincode.trim()} is outside our primary Visakhapatnam delivery list (${businessConfig.serviceablePincodes.join(
+        ', '
+      )}). Switch to Studio Self-Pickup or enquire on WhatsApp.`;
+    }
+    if ((paymentMethod === 'upi_on_delivery' || paymentMethod === 'cash_on_pickup') && !isCodAvailable) {
+      return businessConfig.codEnabled === false
+        ? 'Pay on Delivery / Cash on Pickup is currently disabled.'
+        : `Pay on Delivery is capped at ₹${businessConfig.codMaxAmount}.`;
+    }
     if (giftCard.enabled && !giftCard.message.trim()) {
       return 'Please write a short gift note for your bespoke card (or switch the card off).';
+    }
+    if (!policyAccepted) {
+      return 'Please acknowledge the Terms, Delivery & Cancellation policies to place your order.';
     }
     return null;
   };
@@ -172,6 +214,7 @@ export const CartDrawer: React.FC = () => {
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+    setRazorpayIntentRef(null);
 
     const validationError = validateCheckoutForm();
     if (validationError) {
@@ -190,6 +233,9 @@ export const CartDrawer: React.FC = () => {
         locality: locality.trim(),
         pincode: pincode.trim() || undefined,
         address: address.trim() || undefined,
+        landmark: landmark.trim() || undefined,
+        deliverySlot,
+        policyAccepted: true,
         requiredDate: preferredDate || 'Earliest Fresh Batch',
         wrapperPreference,
         paymentMethod,
@@ -200,13 +246,36 @@ export const CartDrawer: React.FC = () => {
 
       const order = result.order;
       const fullMessage = buildOrderMessage(order.orderId, order.grandTotal);
+      setCreatedOrder(order);
       setCreatedOrderId(order.orderId);
       setCreatedPhoneLast4(order.phoneLast4 || null);
       setGeneratedMessage(fullMessage);
+      // Only rotate idempotency key after confirmed order persistence
       idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-      showToast(`Order ${order.orderId} confirmed! Total: ₹${order.grandTotal}`);
+      if (
+        paymentMethod === 'razorpay_online' &&
+        businessConfig.featureFlags.enableOnlinePayments
+      ) {
+        const payRes = await fetch('/api/payments/create-intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: order.orderId }),
+        });
+        const payData = await payRes.json().catch(() => ({}));
+        if (payRes.ok && payData?.razorpayOrderId) {
+          setRazorpayIntentRef(payData.razorpayOrderId);
+        } else {
+          setSubmitError(
+            payData?.error ||
+              'Order saved! Payment gateway is awaiting activation—you can confirm via WhatsApp.'
+          );
+        }
+      }
+
+      showToast(`Order ${order.orderId} saved! Total: ₹${order.grandTotal}`);
     } catch (err) {
+      // Preserve cart & same idempotencyKeyRef for safe retry on network/validation failure
       const msg = err instanceof Error ? err.message : 'Unable to submit order right now.';
       setSubmitError(msg);
       showToast(msg);
@@ -611,22 +680,36 @@ export const CartDrawer: React.FC = () => {
                           </div>
                         </div>
 
-                        <div>
-                          <label className="block text-xs font-semibold text-[#382018] mb-1">
-                            Flat / House No. & Landmark
-                          </label>
-                          <input
-                            type="text"
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                            placeholder="e.g. Apt 402, Lotus Residency"
-                            className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white rounded-xl border border-[#C4A477]/50 text-[#21130F]"
-                          />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-semibold text-[#382018] mb-1">
+                              Flat / House No. & Street
+                            </label>
+                            <input
+                              type="text"
+                              value={address}
+                              onChange={(e) => setAddress(e.target.value)}
+                              placeholder="e.g. Apt 402, Lotus Residency"
+                              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white rounded-xl border border-[#C4A477]/50 text-[#21130F]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-[#382018] mb-1">
+                              Landmark (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={landmark}
+                              onChange={(e) => setLandmark(e.target.value)}
+                              placeholder="e.g. Near VUDA Park Gate"
+                              className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white rounded-xl border border-[#C4A477]/50 text-[#21130F]"
+                            />
+                          </div>
                         </div>
                       </>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-[#382018] mb-1">
                           Requested Date
@@ -635,12 +718,27 @@ export const CartDrawer: React.FC = () => {
                           type="date"
                           value={preferredDate}
                           onChange={(e) => setPreferredDate(e.target.value)}
-                          className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white rounded-xl border border-[#C4A477]/50 text-[#21130F]"
+                          className="w-full min-h-[44px] px-3 py-2 text-xs bg-white rounded-xl border border-[#C4A477]/50 text-[#21130F]"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-[#382018] mb-1">
-                          Packaging Preference
+                          Preferred Time Slot
+                        </label>
+                        <select
+                          value={deliverySlot}
+                          onChange={(e) => setDeliverySlot(e.target.value)}
+                          className="w-full min-h-[44px] px-3 py-2 text-xs bg-white rounded-xl border border-[#C4A477]/50 text-[#21130F]"
+                        >
+                          <option value="Morning (10 AM – 1 PM)">Morning (10 AM – 1 PM)</option>
+                          <option value="Afternoon (1 PM – 4 PM)">Afternoon (1 PM – 4 PM)</option>
+                          <option value="Evening (4 PM – 7 PM)">Evening (4 PM – 7 PM)</option>
+                          <option value="Studio Scheduled">Studio Scheduled</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#382018] mb-1">
+                          Packaging Style
                         </label>
                         <select
                           value={wrapperPreference}
@@ -660,34 +758,46 @@ export const CartDrawer: React.FC = () => {
                       <label className="block text-xs font-semibold text-[#382018]">
                         Payment Method
                       </label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {[
-                          { id: 'whatsapp_confirm', label: 'Confirm via WhatsApp' },
-                          { id: 'upi_on_delivery', label: 'UPI on Delivery' },
-                          { id: 'cash_on_pickup', label: 'Cash on Pickup' },
-                        ].map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() =>
-                              setPaymentMethod(
-                                opt.id as 'whatsapp_confirm' | 'upi_on_delivery' | 'cash_on_pickup'
-                              )
-                            }
-                            className={`min-h-[42px] px-2 py-2 rounded-xl border text-[11px] font-medium cursor-pointer ${
-                              paymentMethod === opt.id
-                                ? 'bg-[#21130F] text-[#FAF5EC] border-[#21130F]'
-                                : 'bg-white text-[#382018] border-[#C4A477]/45'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                          { id: 'whatsapp_confirm', label: 'Confirm via WhatsApp', enabled: true },
+                          { id: 'upi_on_delivery', label: 'UPI on Delivery', enabled: isCodAvailable },
+                          { id: 'cash_on_pickup', label: 'Cash on Pickup', enabled: isCodAvailable },
+                          ...(businessConfig.featureFlags.enableOnlinePayments
+                            ? [{ id: 'razorpay_online', label: 'Pay Online (Razorpay)', enabled: true }]
+                            : []),
+                        ]
+                          .filter((opt) => opt.enabled)
+                          .map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setPaymentMethod(
+                                  opt.id as
+                                    | 'whatsapp_confirm'
+                                    | 'upi_on_delivery'
+                                    | 'cash_on_pickup'
+                                    | 'razorpay_online'
+                                )
+                              }
+                              className={`min-h-[42px] px-2 py-2 rounded-xl border text-[11px] font-medium cursor-pointer flex items-center justify-center gap-1 ${
+                                paymentMethod === opt.id
+                                  ? 'bg-[#21130F] text-[#FAF5EC] border-[#21130F]'
+                                  : 'bg-white text-[#382018] border-[#C4A477]/45'
+                              }`}
+                            >
+                              {opt.id === 'razorpay_online' && <CreditCard className="w-3.5 h-3.5" />}
+                              <span>{opt.label}</span>
+                            </button>
+                          ))}
                       </div>
                       <p className="text-[10px] text-[#593829] flex items-center gap-1">
                         <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          Online card/UPI gateway activates only after merchant KYC verification.
+                          {businessConfig.featureFlags.enableOnlinePayments
+                            ? 'Razorpay online payments active with server-side signature verification.'
+                            : 'Online card/UPI gateway activates only after merchant KYC verification.'}
                         </span>
                       </p>
                     </div>
@@ -705,13 +815,68 @@ export const CartDrawer: React.FC = () => {
                       />
                     </div>
 
+                    {/* Explicit Un-ticked Policy Acknowledgement (No dark patterns) */}
+                    <label className="p-3 rounded-xl bg-[#FFFDF9] border border-[#C4A477]/45 flex items-start gap-2.5 text-xs text-[#382018] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={policyAccepted}
+                        onChange={(e) => setPolicyAccepted(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-[#21130F] shrink-0"
+                      />
+                      <span>
+                        I have reviewed my pack quantities, bespoke card message, and agree to the{' '}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeCart();
+                            openLegalPolicy('terms');
+                          }}
+                          className="underline font-semibold text-[#21130F] cursor-pointer"
+                        >
+                          Terms
+                        </button>
+                        ,{' '}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeCart();
+                            openLegalPolicy('shipping');
+                          }}
+                          className="underline font-semibold text-[#21130F] cursor-pointer"
+                        >
+                          Visakhapatnam Delivery
+                        </button>
+                        , and{' '}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeCart();
+                            openLegalPolicy('cancellation');
+                          }}
+                          className="underline font-semibold text-[#21130F] cursor-pointer"
+                        >
+                          Cancellation
+                        </button>{' '}
+                        policies.
+                      </span>
+                    </label>
+
+                    {minOrderShortfall > 0 && (
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+                        Minimum online checkout order value is ₹{businessConfig.minOrderValue}. Add ₹
+                        {minOrderShortfall} more or send a draft enquiry on WhatsApp.
+                      </div>
+                    )}
+
                     {submitError && (
                       <div
                         role="alert"
-                        className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2"
+                        className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center justify-between gap-2"
                       >
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>{submitError}</span>
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="w-4 h-4 shrink-0" />
+                          <span>{submitError}</span>
+                        </div>
                       </div>
                     )}
 
@@ -725,7 +890,9 @@ export const CartDrawer: React.FC = () => {
                           className="w-full min-h-[50px] py-3 px-4 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
                         >
                           <MessageCircle className="w-4 h-4" />
-                          <span>Send Order Enquiry via WhatsApp ({businessConfig.businessPhone})</span>
+                          <span>
+                            Send Draft Order Enquiry via WhatsApp ({businessConfig.businessPhone})
+                          </span>
                         </a>
                       ) : (
                         <button
@@ -741,6 +908,8 @@ export const CartDrawer: React.FC = () => {
                           <span>
                             {isSubmitting
                               ? 'Placing Order...'
+                              : submitError
+                              ? `Retry Order Submission (${businessConfig.currencySymbol}${totals.grandTotal})`
                               : `Place Order (${businessConfig.currencySymbol}${totals.grandTotal})`}
                           </span>
                         </button>
@@ -755,7 +924,9 @@ export const CartDrawer: React.FC = () => {
                             className="w-full min-h-[44px] py-2.5 px-3 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl font-semibold text-xs flex items-center justify-center gap-2"
                           >
                             <MessageCircle className="w-4 h-4" />
-                            <span>Share on WhatsApp</span>
+                            <span>
+                              {createdOrderId ? 'Send Order on WhatsApp' : 'Send Draft via WhatsApp'}
+                            </span>
                           </a>
                         )}
 
@@ -799,21 +970,40 @@ export const CartDrawer: React.FC = () => {
                           </span>
                         )}
                       </div>
+                      {razorpayIntentRef && (
+                        <div className="p-2.5 rounded-lg bg-[#EFE4D4]/70 border border-[#C4A477]/50 text-[11px] text-[#21130F] font-mono">
+                          Razorpay Order Intent Ready: {razorpayIntentRef} (Awaiting payment)
+                        </div>
+                      )}
                       <pre className="p-3 bg-[#FAF5EC] rounded-xl border border-[#C4A477]/40 font-mono text-[11px] text-[#21130F] whitespace-pre-wrap max-h-40 overflow-y-auto">
                         {generatedMessage}
                       </pre>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          closeCart();
-                          setActiveTab('track');
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <span>Track Order Status ({createdOrderId})</span>
-                        <ArrowRight className="w-4 h-4 text-[#C4A477]" />
-                      </button>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {createdOrder && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadOrderDocument(createdOrder, 'acknowledgement', businessConfig)
+                            }
+                            className="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#EFE4D4] hover:bg-[#E4D3BC] text-[#21130F] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <Download className="w-4 h-4 text-[#593829]" />
+                            <span>Download Acknowledgement</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeCart();
+                            setActiveTab('track');
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Track Order ({createdOrderId})</span>
+                          <ArrowRight className="w-4 h-4 text-[#C4A477]" />
+                        </button>
+                      </div>
                     </div>
                   )}
                 </>

@@ -51,17 +51,35 @@ function parseRouteFromPath(pathname: string): {
   if (clean.startsWith('/product/')) {
     return { tab: 'shop', productSlug: decodeURIComponent(clean.replace('/product/', '')) };
   }
-  if (clean === '/customize' || clean === '/custom-boxes' || clean === '/gifting') {
+  if (
+    clean === '/customize' ||
+    clean === '/custom-box' ||
+    clean === '/custom-boxes' ||
+    clean === '/gifting'
+  ) {
     return { tab: 'customize' };
   }
-  if (clean === '/bulk' || clean === '/corporate-gifting' || clean === '/wholesale') {
+  if (
+    clean === '/bulk' ||
+    clean === '/bulk-orders' ||
+    clean === '/corporate-gifting' ||
+    clean === '/wholesale'
+  ) {
     return { tab: 'bulk' };
   }
-  if (clean === '/track' || clean === '/order-tracking') return { tab: 'track' };
-  if (clean === '/story' || clean === '/our-story') return { tab: 'story' };
+  if (clean === '/track' || clean === '/track-order' || clean === '/order-tracking') {
+    return { tab: 'track' };
+  }
+  if (clean === '/story' || clean === '/our-story' || clean === '/about') {
+    return { tab: 'story' };
+  }
   if (clean === '/certifications' || clean === '/food-safety') return { tab: 'certifications' };
   if (clean === '/contact' || clean === '/faq') return { tab: 'contact' };
   if (clean === '/admin') return { tab: 'admin' };
+  if (clean === '/privacy-policy') return { tab: 'legal', legalSlug: 'privacy' };
+  if (clean === '/terms') return { tab: 'legal', legalSlug: 'terms' };
+  if (clean === '/shipping-policy') return { tab: 'legal', legalSlug: 'shipping' };
+  if (clean === '/refund-policy') return { tab: 'legal', legalSlug: 'refunds' };
   if (clean.startsWith('/legal/')) {
     const slug = clean.replace('/legal/', '') as LegalPolicySlug;
     if (LEGAL_SLUGS.includes(slug)) {
@@ -78,13 +96,13 @@ function tabToPath(tab: ActiveTab, legalSlug?: LegalPolicySlug): string {
     case 'shop':
       return '/shop';
     case 'customize':
-      return '/customize';
+      return '/custom-box';
     case 'bulk':
-      return '/bulk';
+      return '/bulk-orders';
     case 'track':
-      return '/track';
+      return '/track-order';
     case 'story':
-      return '/story';
+      return '/about';
     case 'certifications':
       return '/certifications';
     case 'contact':
@@ -112,6 +130,20 @@ const ROUTE_TITLES: Record<ActiveTab, string> = {
   'not-found': 'Page Not Found — Choco by Ammu',
 };
 
+const ROUTE_DESCRIPTIONS: Record<ActiveTab, string> = {
+  home: 'Small-batch handcrafted artisan chocolates by Choco by Ammu in Visakhapatnam. Verified pack pricing for Berry, Dry Fruit, White Strips, Lollipop, and Coffee chocolates.',
+  shop: 'Browse handcrafted Choco by Ammu chocolate packs with transparent regular and bulk pricing in Visakhapatnam.',
+  customize: 'Assemble custom artisan chocolate gift boxes paired with complimentary bespoke printed gift message cards.',
+  bulk: 'Event favours, festive boxes, and corporate bulk chocolate orders in Visakhapatnam by Choco by Ammu.',
+  track: 'Verify and track your Choco by Ammu order status and manage email delivery updates.',
+  story: 'Discover how Choco by Ammu tempers and hand-packs small-batch chocolates in Visakhapatnam.',
+  certifications: 'Verified food safety, business registrations, and transparency standards at Choco by Ammu.',
+  contact: 'Contact Choco by Ammu in Visakhapatnam on +91 8977927589 or WhatsApp, or browse answers to common questions.',
+  legal: 'Terms, DPDP privacy policy, Visakhapatnam delivery, refund, cancellation, food safety, and grievance policies.',
+  admin: 'Restricted staff and store owner operations portal.',
+  'not-found': 'The requested page could not be found on Choco by Ammu.',
+};
+
 interface SubmitOrderPayload {
   customerName: string;
   phone: string;
@@ -120,9 +152,18 @@ interface SubmitOrderPayload {
   locality: string;
   pincode?: string;
   address?: string;
+  landmark?: string;
+  deliverySlot?: string;
+  policyAccepted?: boolean;
   requiredDate: string;
   wrapperPreference: string;
-  paymentMethod: 'whatsapp_confirm' | 'upi_on_delivery' | 'cash_on_pickup' | 'razorpay';
+  paymentMethod:
+    | 'whatsapp_confirm'
+    | 'upi_on_delivery'
+    | 'cash_on_pickup'
+    | 'pay_on_delivery'
+    | 'razorpay_online'
+    | 'razorpay';
   notes?: string;
   giftCard?: GiftMessageCard;
   idempotencyKey: string;
@@ -222,14 +263,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [certificates, setCertificates] = useState<CertificateRecord[]>(INITIAL_CERTIFICATES);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
-  const [selectedProductForModal, setSelectedProductForModal] = useState<ChocolateProduct | null>(
-    () => {
+  const [selectedProductForModal, setSelectedProductForModalState] =
+    useState<ChocolateProduct | null>(() => {
       if (initialRoute.productSlug) {
         return INITIAL_PRODUCTS.find((p) => p.slug === initialRoute.productSlug) || null;
       }
       return null;
-    }
+    });
+
+  const setSelectedProductForModal = useCallback(
+    (product: ChocolateProduct | null) => {
+      setSelectedProductForModalState(product);
+      if (typeof window !== 'undefined') {
+        if (product) {
+          const targetPath = `/product/${encodeURIComponent(product.slug)}`;
+          if (window.location.pathname !== targetPath) {
+            window.history.pushState({ tab: activeTab, productSlug: product.slug }, '', targetPath);
+          }
+        } else if (window.location.pathname.startsWith('/product/')) {
+          const backPath = tabToPath(activeTab, activeTab === 'legal' ? activeLegalPolicy : undefined);
+          window.history.pushState({ tab: activeTab }, '', backPath);
+        }
+      }
+    },
+    [activeTab, activeLegalPolicy]
   );
+
   const [activePolicyModal, setActivePolicyModal] = useState<
     'delivery' | 'storage' | 'cancellation' | 'privacy' | null
   >(null);
@@ -262,6 +321,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setActiveTab = useCallback(
     (tab: ActiveTab) => {
       setActiveTabState(tab);
+      setSelectedProductForModalState(null);
       if (typeof window !== 'undefined') {
         const nextPath = tabToPath(tab, tab === 'legal' ? activeLegalPolicy : undefined);
         if (window.location.pathname !== nextPath) {
@@ -275,6 +335,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const openLegalPolicy = useCallback((slug: LegalPolicySlug) => {
     setActiveLegalPolicy(slug);
     setActiveTabState('legal');
+    setSelectedProductForModalState(null);
     if (typeof window !== 'undefined') {
       const nextPath = `/legal/${slug}`;
       if (window.location.pathname !== nextPath) {
@@ -285,15 +346,85 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.title = ROUTE_TITLES[activeTab] || ROUTE_TITLES.home;
-      const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-      if (canonical) {
-        const pathPart = tabToPath(activeTab, activeTab === 'legal' ? activeLegalPolicy : undefined);
-        canonical.href = `https://chocobyammu.com${pathPart}`;
-      }
+    if (typeof document === 'undefined') return;
+
+    const prod = selectedProductForModal;
+    const title = prod
+      ? `${prod.name} (${prod.packLabel}) — Choco by Ammu`
+      : ROUTE_TITLES[activeTab] || ROUTE_TITLES.home;
+    const description = prod
+      ? `${prod.shortDescription} Price ₹${prod.customerPrice} (${prod.packLabel}) in Visakhapatnam.`
+      : ROUTE_DESCRIPTIONS[activeTab] || ROUTE_DESCRIPTIONS.home;
+
+    document.title = title;
+
+    const metaDesc = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (metaDesc) metaDesc.content = description;
+
+    let metaRobots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!metaRobots) {
+      metaRobots = document.createElement('meta');
+      metaRobots.name = 'robots';
+      document.head.appendChild(metaRobots);
     }
-  }, [activeTab, activeLegalPolicy]);
+    metaRobots.content = activeTab === 'admin' ? 'noindex, nofollow' : 'index, follow';
+
+    const pathPart = prod
+      ? `/product/${encodeURIComponent(prod.slug)}`
+      : tabToPath(activeTab, activeTab === 'legal' ? activeLegalPolicy : undefined);
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical) {
+      canonical.href = `https://chocobyammu.com${pathPart}`;
+    }
+
+    // Dynamic Product + Offer + BreadcrumbList JSON-LD for active product pages
+    const scriptId = 'dynamic-product-jsonld';
+    const existingScript = document.getElementById(scriptId);
+    if (prod) {
+      const schemaEl = (existingScript || document.createElement('script')) as HTMLScriptElement;
+      schemaEl.id = scriptId;
+      schemaEl.type = 'application/ld+json';
+      schemaEl.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Product',
+            name: `${prod.name} (${prod.packLabel})`,
+            sku: prod.sku,
+            description: prod.shortDescription,
+            image: `https://chocobyammu.com${prod.image}`,
+            brand: { '@type': 'Brand', name: 'Choco by Ammu' },
+            offers: {
+              '@type': 'Offer',
+              url: `https://chocobyammu.com/product/${encodeURIComponent(prod.slug)}`,
+              priceCurrency: 'INR',
+              price: String(prod.customerPrice),
+              availability:
+                prod.stockQuantity > 0 && !prod.requiresClarification
+                  ? 'https://schema.org/InStock'
+                  : 'https://schema.org/LimitedAvailability',
+            },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://chocobyammu.com/' },
+              { '@type': 'ListItem', position: 2, name: 'Shop', item: 'https://chocobyammu.com/shop' },
+              {
+                '@type': 'ListItem',
+                position: 3,
+                name: prod.name,
+                item: `https://chocobyammu.com/product/${encodeURIComponent(prod.slug)}`,
+              },
+            ],
+          },
+        ],
+      });
+      if (!existingScript) document.head.appendChild(schemaEl);
+    } else if (existingScript) {
+      existingScript.remove();
+    }
+  }, [activeTab, activeLegalPolicy, selectedProductForModal]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -302,9 +433,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (parsed.legalSlug) setActiveLegalPolicy(parsed.legalSlug);
       if (parsed.productSlug) {
         const match = products.find((p) => p.slug === parsed.productSlug) || null;
-        setSelectedProductForModal(match);
+        setSelectedProductForModalState(match);
       } else {
-        setSelectedProductForModal(null);
+        setSelectedProductForModalState(null);
       }
     };
     window.addEventListener('popstate', onPopState);
