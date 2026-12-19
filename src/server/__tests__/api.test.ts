@@ -87,7 +87,7 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
     expect(cfg.config.releaseMode).toBe('production_preview');
     expect(cfg.config.featureFlags.enableCommercialOrdering).toBe(false);
     expect(cfg.config.featureFlags.enableLiveEmail).toBe(false);
-    expect(cfg.config.ownerEmail).toBe('');
+    expect(cfg.config.ownerEmail).toBe('chocobyammu@gmail.com');
 
     const ordRes = await callApi(
       makeReq('/api/orders', {
@@ -95,6 +95,7 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Aarav',
           phone: '9876543210',
+          policyAccepted: true,
           fulfillmentType: 'pickup',
           locality: 'MVP Colony',
           items: [{ productId: 'berry-white-chocolate', quantity: 1 }],
@@ -117,6 +118,7 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Sneha',
           phone: '9876543210',
+          policyAccepted: true,
           fulfillmentType: 'pickup',
           locality: 'Seethammadhara',
           items: [{ productId: 'coffee-50-pack', quantity: 1 }],
@@ -131,7 +133,8 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
     const createBody = {
       customerName: 'Priya Sharma',
       phone: '+91 98765 43210',
-      fulfillmentType: 'pickup',
+      policyAccepted: true,
+          fulfillmentType: 'pickup',
       locality: 'MVP Colony, Visakhapatnam',
       requiredDate: '2026-12-25',
       items: [
@@ -446,6 +449,7 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Karthik',
           phone: '9123456789',
+          policyAccepted: true,
           fulfillmentType: 'pickup',
           locality: 'Waltair',
           items: [{ productId: 'plain-chocolate-lollipop', quantity: 1 }],
@@ -546,6 +550,7 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Divya',
           phone: '9988776655',
+          policyAccepted: true,
           fulfillmentType: 'pickup',
           locality: 'Beach Road',
           items: [{ productId: 'white-chocolate-strips', quantity: 1 }],
@@ -578,10 +583,10 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
       env,
       dispatcher: failingThenSucceedingDispatcher,
     });
-    expect(summary.delivered).toBeGreaterThanOrEqual(1);
+    expect(summary.sent).toBeGreaterThanOrEqual(1);
 
     const refreshed = emailJob ? await store.getOutboxJobById(emailJob.id) : null;
-    expect(refreshed?.deliveryStatus).toBe('delivered');
+    expect(refreshed?.deliveryStatus).toBe('sent');
   });
 
   it('verifies Meta WhatsApp Cloud API webhook signatures, dedupes message_id, and blocks when disabled', async () => {
@@ -696,6 +701,7 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Vikram',
           phone: '9000111222',
+          policyAccepted: true,
           fulfillmentType: 'pickup',
           locality: 'Gajuwaka',
           paymentMethod: 'razorpay_online',
@@ -786,7 +792,9 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Ananya',
           phone: '9876543210',
+          policyAccepted: true,
           fulfillmentType: 'delivery',
+          address: 'Test Address',
           locality: 'Hyderabad',
           pincode: '500001',
           items: [{ productId: 'berry-white-chocolate', quantity: 1 }],
@@ -834,6 +842,7 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Rohan',
           phone: '9876543210',
+          policyAccepted: true,
           fulfillmentType: 'pickup',
           locality: 'MVP Colony',
           items: [{ productId: 'dry-fruits-chocolate', quantity: 1 }], // ₹60
@@ -850,7 +859,9 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Rohan',
           phone: '9876543210',
+          policyAccepted: true,
           fulfillmentType: 'delivery',
+          address: 'Test Address',
           locality: 'MVP Colony',
           pincode: '530017',
           paymentMethod: 'upi_on_delivery',
@@ -874,7 +885,9 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Kiran',
           phone: '9888776655',
+          policyAccepted: true,
           fulfillmentType: 'delivery',
+          address: 'Test Address',
           locality: 'Siripuram',
           pincode: '530003',
           source: 'whatsapp_manual',
@@ -960,7 +973,9 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
         body: {
           customerName: 'Neha',
           phone: '9777666555',
+          policyAccepted: true,
           fulfillmentType: 'delivery',
+          address: 'Test Address',
           locality: 'Beach Road',
           pincode: '530002',
           paymentMethod: 'razorpay_online',

@@ -1,10 +1,8 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { MessageCircle, Gift, Truck } from 'lucide-react';
-import { useApp } from '../../context/AppContext.tsx';
 
 export const OrderingSteps: React.FC = () => {
-  const { businessConfig } = useApp();
 
   const steps = [
     {
@@ -16,13 +14,13 @@ export const OrderingSteps: React.FC = () => {
     {
       num: '02',
       title: 'Personalize & Submit Your Order',
-      desc: `Add an optional bespoke gift message card in your bag and confirm your order directly or via WhatsApp (${businessConfig.businessPhone}) with ${businessConfig.ownerName}.`,
+      desc: 'Add a gift note, select pickup or local delivery and place your order here. Save your order number to track it.',
       icon: MessageCircle,
     },
     {
       num: '03',
       title: 'Freshly Prepared & Delivered Locally',
-      desc: 'We confirm your local Visakhapatnam delivery slot or complimentary studio pickup and share a verified order reference for live stage tracking.',
+      desc: 'We’ll confirm your pickup or free local delivery slot. Pay when you receive the chocolates.',
       icon: Truck,
     },
   ];

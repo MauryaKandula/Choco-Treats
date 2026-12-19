@@ -20,8 +20,6 @@ import {
   Copy,
   CheckCircle2,
   ArrowRight,
-  Mail,
-  MessageCircle,
   AlertCircle,
   ShieldCheck,
   Loader2,
@@ -53,8 +51,8 @@ export const CartDrawer: React.FC = () => {
 
   const [fulfillmentType, setFulfillmentType] = useState<'delivery' | 'pickup'>('delivery');
   const [paymentMethod, setPaymentMethod] = useState<
-    'whatsapp_confirm' | 'upi_on_delivery' | 'cash_on_pickup' | 'razorpay_online'
-  >('whatsapp_confirm');
+    'pay_on_delivery' | 'upi_on_delivery' | 'cash_on_pickup' | 'razorpay_online'
+  >('pay_on_delivery');
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -77,7 +75,7 @@ export const CartDrawer: React.FC = () => {
   const [razorpayIntentRef, setRazorpayIntentRef] = useState<string | null>(null);
 
   const idempotencyKeyRef = useRef<string>(
-    `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    crypto.randomUUID()
   );
 
   const totals = calculateOrderTotals(cart, pricingTier, fulfillmentType, {
@@ -162,7 +160,7 @@ export const CartDrawer: React.FC = () => {
       ``,
       `Subtotal: ${businessConfig.currencySymbol}${totals.activeSubtotal}`,
       `Delivery: ${deliveryText}`,
-      `Estimated Total: ${businessConfig.currencySymbol}${payable}`,
+      `Total: ${businessConfig.currencySymbol}${payable}`,
       `Packaging: ${wrapperPreference}`,
       giftCardSection,
       `Notes: ${orderNotes.trim() || 'Standard artisan preparation'}`,
@@ -182,7 +180,11 @@ export const CartDrawer: React.FC = () => {
       return 'Please enter a valid 10-digit Indian mobile number.';
     }
     if (minOrderShortfall > 0) {
-      return `Minimum order value is ₹${businessConfig.minOrderValue}. Add ₹${minOrderShortfall} more or send an enquiry via WhatsApp.`;
+      return `Minimum order value is ₹${businessConfig.minOrderValue}. Add ₹${minOrderShortfall} more.`;
+    }
+    if (isOrderingDisabled) return 'Online orders are paused.';
+    if (fulfillmentType === 'delivery' && (!address.trim() || !pincode.trim())) {
+      return 'Please enter your delivery address and PIN code.';
     }
     if (fulfillmentType === 'delivery' && !locality.trim()) {
       return 'Please specify your delivery locality in Visakhapatnam.';
@@ -195,9 +197,9 @@ export const CartDrawer: React.FC = () => {
     ) {
       return `PIN code ${pincode.trim()} is outside our primary Visakhapatnam delivery list (${businessConfig.serviceablePincodes.join(
         ', '
-      )}). Switch to Studio Self-Pickup or enquire on WhatsApp.`;
+      )}). Switch to Studio Self-Pickup.`;
     }
-    if ((paymentMethod === 'upi_on_delivery' || paymentMethod === 'cash_on_pickup') && !isCodAvailable) {
+    if (paymentMethod !== 'razorpay_online' && !isCodAvailable) {
       return businessConfig.codEnabled === false
         ? 'Pay on Delivery / Cash on Pickup is currently disabled.'
         : `Pay on Delivery is capped at ₹${businessConfig.codMaxAmount}.`;
@@ -213,6 +215,7 @@ export const CartDrawer: React.FC = () => {
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting || createdOrder) return;
     setSubmitError(null);
     setRazorpayIntentRef(null);
 
@@ -250,8 +253,15 @@ export const CartDrawer: React.FC = () => {
       setCreatedOrderId(order.orderId);
       setCreatedPhoneLast4(order.phoneLast4 || null);
       setGeneratedMessage(fullMessage);
+      clearCart();
+      resetGiftCard();
+      setPolicyAccepted(false);
+      setCustomerName(''); setPhone(''); setCustomerEmail('');
+      setLocality(''); setAddress(''); setLandmark(''); setPincode('');
+      setOrderNotes(''); setPreferredDate('');
+      setPaymentMethod('pay_on_delivery');
       // Only rotate idempotency key after confirmed order persistence
-      idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      idempotencyKeyRef.current = crypto.randomUUID();
 
       if (
         paymentMethod === 'razorpay_online' &&
@@ -268,12 +278,12 @@ export const CartDrawer: React.FC = () => {
         } else {
           setSubmitError(
             payData?.error ||
-              'Order saved! Payment gateway is awaiting activation—you can confirm via WhatsApp.'
+              'Your order is saved. Payment is still pending.'
           );
         }
       }
 
-      showToast(`Order ${order.orderId} saved! Total: ₹${order.grandTotal}`);
+      showToast(`Order placed · ${order.orderId} · Total ₹${order.grandTotal}`);
     } catch (err) {
       // Preserve cart & same idempotencyKeyRef for safe retry on network/validation failure
       const msg = err instanceof Error ? err.message : 'Unable to submit order right now.';
@@ -284,9 +294,14 @@ export const CartDrawer: React.FC = () => {
     }
   };
 
-  const whatsappHref = `${businessConfig.whatsappUrl}?text=${encodeURIComponent(
-    generatedMessage || buildOrderMessage(createdOrderId || undefined)
-  )}`;
+  React.useEffect(() => {
+    if (!isCartOpen) {
+      setCreatedOrder(null);
+      setCreatedOrderId(null);
+      setGeneratedMessage(null);
+      setSubmitError(null);
+    }
+  }, [isCartOpen]);
 
   const copyOrderSummary = () => {
     const msg = generatedMessage || buildOrderMessage(createdOrderId || undefined);
@@ -309,7 +324,7 @@ export const CartDrawer: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            onClick={closeCart}
+            onClick={() => !isSubmitting && closeCart()}
             className="fixed inset-0 bg-[#21130F]/60 backdrop-blur-sm"
           />
 
@@ -334,10 +349,10 @@ export const CartDrawer: React.FC = () => {
                     id="cart-drawer-title"
                     className="text-lg sm:text-xl font-bold font-serif-luxury text-[#21130F] leading-tight"
                   >
-                    Your Order & Gift Checkout
+                    {createdOrder ? "Order summary" : "Your Order & Gift Checkout"}
                   </h2>
                   <span className="text-[11px] text-[#593829]">
-                    {cartCount} {cartCount === 1 ? 'pack' : 'packs'} ({cartPiecesCount} chocolates) ·{' '}
+                    {!createdOrder && <>{cartCount} {cartCount === 1 ? 'pack' : 'packs'} ({cartPiecesCount} chocolates) ·{' '} </>}
                     {businessConfig.brandName}
                   </span>
                 </div>
@@ -345,7 +360,7 @@ export const CartDrawer: React.FC = () => {
 
               <button
                 type="button"
-                onClick={closeCart}
+                onClick={() => !isSubmitting && closeCart()}
                 className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full hover:bg-[#FAF5EC] text-[#382018] cursor-pointer"
                 aria-label="Close bag"
               >
@@ -354,8 +369,59 @@ export const CartDrawer: React.FC = () => {
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-              {cart.length === 0 ? (
+            <div key={createdOrderId || "checkout"} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+              {createdOrder && createdOrderId ? (
+                    <div role="status" className="p-4 bg-[#FFFDF9] rounded-2xl space-y-3 text-xs border border-emerald-700/40">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-emerald-900 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                          <span className="text-lg">Order placed</span>
+                        </span>
+                        {createdPhoneLast4 && (
+                          <span className="font-mono text-[11px] text-[#593829]">
+                            Phone ending in ••••{createdPhoneLast4}
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-base font-semibold">{createdOrderId}</p>
+                      <p className="text-sm">We received your order. The studio will confirm {createdOrder.fulfillmentType === 'pickup' ? 'pickup' : 'delivery'} shortly.</p>
+                      <p className="text-sm font-semibold">₹{createdOrder.grandTotal} · {createdOrder.paymentMethod === 'razorpay_online' ? 'Payment pending' : createdOrder.fulfillmentType === 'pickup' ? 'Pay at pickup' : 'Pay on delivery'}</p>
+                      {razorpayIntentRef && (
+                        <div className="p-2.5 rounded-lg bg-[#EFE4D4]/70 border border-[#C4A477]/50 text-[11px] text-[#21130F] font-mono">
+                          Razorpay Order Intent Ready: {razorpayIntentRef} (Awaiting payment)
+                        </div>
+                      )}
+                      <pre className="p-3 bg-[#FAF5EC] rounded-xl border border-[#C4A477]/40 font-mono text-[11px] text-[#21130F] whitespace-pre-wrap max-h-40 overflow-y-auto">
+                        {generatedMessage}
+                      </pre>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {createdOrder && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              downloadOrderDocument(createdOrder, 'acknowledgement', businessConfig)
+                            }
+                            className="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#EFE4D4] hover:bg-[#E4D3BC] text-[#21130F] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <Download className="w-4 h-4 text-[#593829]" />
+                            <span>Download Acknowledgement</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeCart();
+                            setActiveTab('track');
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Track Order ({createdOrderId})</span>
+                          <ArrowRight className="w-4 h-4 text-[#C4A477]" />
+                        </button>
+                      </div>
+                    </div>
+              ) : cart.length === 0 ? (
                 <div className="text-center py-16 space-y-4">
                   <div className="w-16 h-16 mx-auto rounded-full bg-[#FFFDF9] border border-[#C4A477]/45 flex items-center justify-center text-[#593829]">
                     <ShoppingBag className="w-8 h-8 opacity-60" />
@@ -385,10 +451,8 @@ export const CartDrawer: React.FC = () => {
                     <div className="p-3.5 rounded-xl bg-[#FFFDF9] border border-[#B98459]/60 text-xs text-[#382018] flex items-start gap-2.5">
                       <AlertCircle className="w-4 h-4 text-[#B98459] shrink-0 mt-0.5" />
                       <div>
-                        <strong className="block font-semibold">Production Preview Mode</strong>
-                        Direct online checkout is currently paused pending owner activation. You can
-                        build your gift card and send your complete order enquiry directly on
-                        WhatsApp ({businessConfig.businessPhone}).
+                        <strong className="block font-semibold">Online orders are paused</strong>
+                        Your bag will be saved for later.
                       </div>
                     </div>
                   )}
@@ -549,7 +613,7 @@ export const CartDrawer: React.FC = () => {
                           Total
                         </span>
                         <span className="block text-[10px] text-[#593829]">
-                          Authoritatively verified server-side
+                          Includes delivery
                         </span>
                       </div>
                       <span className="text-2xl font-bold font-mono text-[#21130F] tabular-nums">
@@ -579,7 +643,7 @@ export const CartDrawer: React.FC = () => {
                             : 'border-[#C4A477]/45 bg-white text-[#382018]'
                         }`}
                       >
-                        Visakhapatnam Delivery
+                        Free local delivery
                       </button>
                       <button
                         type="button"
@@ -610,7 +674,7 @@ export const CartDrawer: React.FC = () => {
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-[#382018] mb-1">
-                          Mobile / WhatsApp (10 digits) *
+                          Mobile number (10 digits) *
                         </label>
                         <input
                           type="tel"
@@ -625,7 +689,7 @@ export const CartDrawer: React.FC = () => {
 
                     <div>
                       <label className="block text-xs font-semibold text-[#382018] mb-1">
-                        Email (Optional — for status updates)
+                        Email (optional)
                       </label>
                       <input
                         type="email"
@@ -654,7 +718,7 @@ export const CartDrawer: React.FC = () => {
                           </div>
                           <div>
                             <label className="block text-xs font-semibold text-[#382018] mb-1">
-                              Pincode (Visakhapatnam)
+                              PIN code *
                             </label>
                             <input
                               type="text"
@@ -674,7 +738,7 @@ export const CartDrawer: React.FC = () => {
                               >
                                 {pincodeValidation.serviceable
                                   ? 'Within primary Visakhapatnam delivery zone.'
-                                  : 'Outside standard pincodes — we will confirm on WhatsApp.'}
+                                  : 'Outside our delivery area. Choose pickup instead.'}
                               </p>
                             )}
                           </div>
@@ -683,7 +747,7 @@ export const CartDrawer: React.FC = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="block text-xs font-semibold text-[#382018] mb-1">
-                              Flat / House No. & Street
+                              Flat / House No. & Street *
                             </label>
                             <input
                               type="text"
@@ -760,9 +824,7 @@ export const CartDrawer: React.FC = () => {
                       </label>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {[
-                          { id: 'whatsapp_confirm', label: 'Confirm via WhatsApp', enabled: true },
-                          { id: 'upi_on_delivery', label: 'UPI on Delivery', enabled: isCodAvailable },
-                          { id: 'cash_on_pickup', label: 'Cash on Pickup', enabled: isCodAvailable },
+                          { id: 'pay_on_delivery', label: fulfillmentType === 'pickup' ? 'Pay at pickup' : 'Cash on delivery', enabled: isCodAvailable },
                           ...(businessConfig.featureFlags.enableOnlinePayments
                             ? [{ id: 'razorpay_online', label: 'Pay Online (Razorpay)', enabled: true }]
                             : []),
@@ -775,7 +837,7 @@ export const CartDrawer: React.FC = () => {
                               onClick={() =>
                                 setPaymentMethod(
                                   opt.id as
-                                    | 'whatsapp_confirm'
+                                    | 'pay_on_delivery'
                                     | 'upi_on_delivery'
                                     | 'cash_on_pickup'
                                     | 'razorpay_online'
@@ -797,7 +859,7 @@ export const CartDrawer: React.FC = () => {
                         <span>
                           {businessConfig.featureFlags.enableOnlinePayments
                             ? 'Razorpay online payments active with server-side signature verification.'
-                            : 'Online card/UPI gateway activates only after merchant KYC verification.'}
+                            : 'Pay when you receive your chocolates. No advance payment required.'}
                         </span>
                       </p>
                     </div>
@@ -864,7 +926,7 @@ export const CartDrawer: React.FC = () => {
                     {minOrderShortfall > 0 && (
                       <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
                         Minimum online checkout order value is ₹{businessConfig.minOrderValue}. Add ₹
-                        {minOrderShortfall} more or send a draft enquiry on WhatsApp.
+                        {minOrderShortfall} more.
                       </div>
                     )}
 
@@ -882,22 +944,9 @@ export const CartDrawer: React.FC = () => {
 
                     {/* Actions */}
                     <div className="space-y-2.5 pt-1">
-                      {isOrderingDisabled ? (
-                        <a
-                          href={whatsappHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full min-h-[50px] py-3 px-4 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2"
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          <span>
-                            Send Draft Order Enquiry via WhatsApp ({businessConfig.businessPhone})
-                          </span>
-                        </a>
-                      ) : (
                         <button
                           type="submit"
-                          disabled={isSubmitting}
+                          disabled={isSubmitting || isOrderingDisabled}
                           className="w-full min-h-[50px] py-3 px-4 bg-[#21130F] hover:bg-[#382018] disabled:opacity-60 text-[#FAF5EC] rounded-xl font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
                         >
                           {isSubmitting ? (
@@ -906,44 +955,13 @@ export const CartDrawer: React.FC = () => {
                             <CheckCircle2 className="w-4 h-4 text-[#C4A477]" />
                           )}
                           <span>
-                            {isSubmitting
+                            {isOrderingDisabled ? 'Orders paused' : isSubmitting
                               ? 'Placing Order...'
                               : submitError
                               ? `Retry Order Submission (${businessConfig.currencySymbol}${totals.grandTotal})`
                               : `Place Order (${businessConfig.currencySymbol}${totals.grandTotal})`}
                           </span>
                         </button>
-                      )}
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {!isOrderingDisabled && (
-                          <a
-                            href={whatsappHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="w-full min-h-[44px] py-2.5 px-3 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl font-semibold text-xs flex items-center justify-center gap-2"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                            <span>
-                              {createdOrderId ? 'Send Order on WhatsApp' : 'Send Draft via WhatsApp'}
-                            </span>
-                          </a>
-                        )}
-
-                        {businessConfig.emailConfirmed && businessConfig.ownerEmail && (
-                          <a
-                            href={`mailto:${businessConfig.ownerEmail}?subject=${encodeURIComponent(
-                              `Choco by Ammu Order ${createdOrderId || 'Enquiry'}`
-                            )}&body=${encodeURIComponent(
-                              generatedMessage || buildOrderMessage(createdOrderId || undefined)
-                            )}`}
-                            className="w-full min-h-[44px] py-2.5 px-3 bg-[#382018] hover:bg-[#593829] text-[#FAF5EC] rounded-xl font-semibold text-xs flex items-center justify-center gap-2"
-                          >
-                            <Mail className="w-4 h-4 text-[#C4A477]" />
-                            <span>Email Studio</span>
-                          </a>
-                        )}
-
                         <button
                           type="button"
                           onClick={copyOrderSummary}
@@ -952,60 +970,8 @@ export const CartDrawer: React.FC = () => {
                           <Copy className="w-4 h-4 text-[#593829]" />
                           <span>Copy Summary</span>
                         </button>
-                      </div>
                     </div>
                   </form>
-
-                  {/* Order Confirmation Box */}
-                  {generatedMessage && createdOrderId && (
-                    <div className="p-4 bg-[#FFFDF9] rounded-2xl space-y-3 text-xs border border-emerald-700/40">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-emerald-900 flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                          <span>Order {createdOrderId} Placed</span>
-                        </span>
-                        {createdPhoneLast4 && (
-                          <span className="font-mono text-[11px] text-[#593829]">
-                            Verify code: ••••{createdPhoneLast4}
-                          </span>
-                        )}
-                      </div>
-                      {razorpayIntentRef && (
-                        <div className="p-2.5 rounded-lg bg-[#EFE4D4]/70 border border-[#C4A477]/50 text-[11px] text-[#21130F] font-mono">
-                          Razorpay Order Intent Ready: {razorpayIntentRef} (Awaiting payment)
-                        </div>
-                      )}
-                      <pre className="p-3 bg-[#FAF5EC] rounded-xl border border-[#C4A477]/40 font-mono text-[11px] text-[#21130F] whitespace-pre-wrap max-h-40 overflow-y-auto">
-                        {generatedMessage}
-                      </pre>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {createdOrder && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadOrderDocument(createdOrder, 'acknowledgement', businessConfig)
-                            }
-                            className="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#EFE4D4] hover:bg-[#E4D3BC] text-[#21130F] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <Download className="w-4 h-4 text-[#593829]" />
-                            <span>Download Acknowledgement</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            closeCart();
-                            setActiveTab('track');
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <span>Track Order ({createdOrderId})</span>
-                          <ArrowRight className="w-4 h-4 text-[#C4A477]" />
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </div>

@@ -430,17 +430,16 @@ export const DEFAULT_BUSINESS_CONFIG: BusinessConfig = {
   tagline: 'A Little Luxury in Every Bite',
   domain: 'https://chocobyammu.com',
   ownerName: 'Amanya',
-  // Pending owner email verification — kept empty so outdated unverified addresses are hidden publicly
-  ownerEmail: '',
-  emailConfirmed: false,
+  ownerEmail: 'chocobyammu@gmail.com',
+  emailConfirmed: true,
   businessPhone: '+91 8977927589',
   whatsappNumber: '918977927589',
   whatsappUrl: 'https://wa.me/918977927589',
   showConfirmedPrices: true,
   // Bulk minimum threshold not yet confirmed in price sheet — configurable by owner in /admin
   bulkMinPacks: null,
-  // Delivery charges not invented — confirmed on enquiry or configured by owner in /admin
-  localDeliveryFee: null,
+  // Owner approved free local delivery.
+  localDeliveryFee: 0,
   freeDeliveryThreshold: null,
   minOrderValue: null,
   codEnabled: true,

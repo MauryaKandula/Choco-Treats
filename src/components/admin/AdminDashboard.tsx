@@ -835,7 +835,7 @@ export const AdminDashboard: React.FC = () => {
       showToast(data?.error || 'Retry failed.');
       return;
     }
-    showToast(`Retry executed. Status: ${data?.job?.deliveryStatus || 'processed'}`);
+    showToast(`Retry requested. Status: ${data?.job?.deliveryStatus || 'processed'}`);
     await loadDashboard();
   };
 
@@ -2246,8 +2246,9 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                     <button
                       type="button"
+                      disabled={!['failed', 'disabled', 'dead_letter'].includes(job.deliveryStatus)}
                       onClick={() => handleRetryOutbox(job.id)}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#21130F] text-[#FAF5EC] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-center"
+                      className="disabled:hidden min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#21130F] text-[#FAF5EC] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-center"
                     >
                       <RotateCcw className="w-3.5 h-3.5 text-[#C4A477]" />
                       <span>Retry</span>

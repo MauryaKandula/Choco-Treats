@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { X, Settings, DollarSign, MapPin, Tag, Phone, User, Mail } from 'lucide-react';
 
-export const OwnerConfigModal: React.FC = () => {
-  const { isOwnerConfigOpen, setIsOwnerConfigOpen, businessConfig, updateBusinessConfig } = useApp();
+export const OwnerConfigModal: React.FC<{ isOwnerConfigOpen: boolean; setIsOwnerConfigOpen: (open: boolean) => void }> = ({ isOwnerConfigOpen, setIsOwnerConfigOpen }) => {
+  const { businessConfig, updateBusinessConfig } = useApp();
 
   const [brandName, setBrandName] = useState(businessConfig.brandName);
   const [ownerName, setOwnerName] = useState(businessConfig.ownerName);

@@ -237,7 +237,7 @@ export const LegalPagesView: React.FC = () => {
                   </li>
                   <li>
                     <strong>Delivery Fee:</strong>{' '}
-                    {businessConfig.localDeliveryFee !== null
+                    {businessConfig.localDeliveryFee === 0 ? 'Free local delivery and studio pickup.' : businessConfig.localDeliveryFee !== null
                       ? `₹${businessConfig.localDeliveryFee} flat local delivery fee${
                           businessConfig.freeDeliveryThreshold
                             ? `; complimentary on orders of ₹${businessConfig.freeDeliveryThreshold} and above`

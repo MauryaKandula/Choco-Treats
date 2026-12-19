@@ -134,9 +134,9 @@ export const DeliveryChecker: React.FC = () => {
               <div className="flex items-start gap-3.5 pb-3.5 border-b border-[#E9D5BD]/60">
                 <Calendar className="w-5 h-5 text-[#885137] shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="text-sm font-semibold text-[#281711]">Transparent Delivery Fee</h4>
+                  <h4 className="text-sm font-semibold text-[#281711]">Free local delivery</h4>
                   <p className="text-xs text-[#442719]/80 mt-0.5 leading-relaxed">
-                    The cost of chocolates is strictly separated from any delivery charges, quoted only after confirming exact drop location.
+                    Delivery is free within our listed PIN codes. You can also pick up your order at the studio.
                   </p>
                 </div>
               </div>

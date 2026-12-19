@@ -6,11 +6,12 @@ pages_build_output_dir = "dist"
 APP_URL = "https://chocobyammu.com"
 BUSINESS_ORDER_PHONE = "+918977927589"
 BUSINESS_WHATSAPP_NUMBER = "918977927589"
-# Leave BUSINESS_OWNER_EMAIL blank until owner confirms final spelling
-BUSINESS_OWNER_EMAIL = ""
-RELEASE_MODE = "production_preview"
-ENABLE_COMMERCIAL_ORDERING = "false"
+BUSINESS_OWNER_EMAIL = "chocobyammu@gmail.com"
+RELEASE_MODE = "live_commercial"
+ENABLE_COMMERCIAL_ORDERING = "true"
 ENABLE_ONLINE_PAYMENTS = "false"
+ALERT_WORKER = "true"
+EMAIL_PROVIDER = "cloudflare"
 ENABLE_LIVE_EMAIL = "false"
 ENABLE_LIVE_SMS = "false"
 ENABLE_AUTOMATED_WHATSAPP = "false"
@@ -18,11 +19,29 @@ ENABLE_PUBLIC_CERTIFICATES = "false"
 ENABLE_EXPERIMENTAL_PRODUCTS = "false"
 MAINTENANCE_MODE = "false"
 
-# Attach your actual Cloudflare D1 database ID after running:
-#   npx wrangler d1 create choco-by-ammu-db
-#   npx wrangler d1 migrations apply choco-by-ammu-db --remote
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "choco-by-ammu-db"
-# database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"
-# migrations_dir = "migrations"
+[[d1_databases]]
+binding = "DB"
+database_name = "choco-by-ammu-db"
+database_id = "eae1052c-6a86-49d6-9fcd-928c855589ba"
+migrations_dir = "migrations"
+
+# Isolate non-production Pages deployments from customer data.
+[env.preview]
+d1_databases = []
+
+[env.preview.vars]
+APP_URL = "https://chocobyammu.com"
+BUSINESS_ORDER_PHONE = "+918977927589"
+BUSINESS_WHATSAPP_NUMBER = "918977927589"
+BUSINESS_OWNER_EMAIL = "chocobyammu@gmail.com"
+RELEASE_MODE = "production_preview"
+ENABLE_COMMERCIAL_ORDERING = "false"
+ENABLE_ONLINE_PAYMENTS = "false"
+ALERT_WORKER = "false"
+EMAIL_PROVIDER = "cloudflare"
+ENABLE_LIVE_EMAIL = "false"
+ENABLE_LIVE_SMS = "false"
+ENABLE_AUTOMATED_WHATSAPP = "false"
+ENABLE_PUBLIC_CERTIFICATES = "false"
+ENABLE_EXPERIMENTAL_PRODUCTS = "false"
+MAINTENANCE_MODE = "false"

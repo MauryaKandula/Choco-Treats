@@ -29,9 +29,7 @@ export const PolicyModal: React.FC = () => {
               </p>
               <h4 className="font-semibold text-[#281711] pt-1">2. Transparent Delivery Charges</h4>
               <p>
-                The cost of your handcrafted chocolates is strictly separated from delivery fees. The exact
-                delivery fee depends on the drop distance from our kitchen and will be clearly quoted before
-                you confirm your order.
+                Delivery is free within the listed Visakhapatnam PIN codes.
               </p>
               <h4 className="font-semibold text-[#281711] pt-1">3. Self-Pickup</h4>
               <p>

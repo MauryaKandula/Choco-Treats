@@ -75,7 +75,7 @@ export const Navbar: React.FC = () => {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div
-            className={`flex items-center justify-between gap-6 transition-all duration-300 ${
+            className={`flex items-center justify-between gap-1 lg:gap-6 transition-all duration-300 ${
               isScrolled ? 'h-16' : 'h-18 sm:h-20'
             }`}
           >
@@ -83,7 +83,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => handleNavClick('home')}
-              className="text-2xl sm:text-[26px] tracking-tight font-serif-luxury font-bold text-[#21130F] hover:text-[#593829] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] flex items-center"
+              className="text-[clamp(16px,5vw,24px)] sm:text-[26px] tracking-tight font-serif-luxury font-bold text-[#21130F] hover:text-[#593829] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] flex items-center"
               aria-label={`${businessConfig.brandName} Home`}
             >
               {businessConfig.brandName}
@@ -120,7 +120,7 @@ export const Navbar: React.FC = () => {
             </nav>
 
             {/* Zone 3: Saved Wishlist + Bag Actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-0 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={openWishlist}
@@ -144,11 +144,11 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={openCart}
-                className="relative inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] min-w-[44px] text-xs font-semibold uppercase tracking-wider text-[#FAF5EC] bg-[#21130F] hover:bg-[#382018] rounded-lg transition-colors duration-200 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                className="relative inline-flex items-center gap-1 px-2 sm:gap-2 sm:px-4 py-2.5 min-h-[44px] min-w-[44px] text-xs font-semibold uppercase tracking-wider text-[#FAF5EC] bg-[#21130F] hover:bg-[#382018] rounded-lg transition-colors duration-200 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
                 aria-label={`View bag (${cartCount} packs)`}
               >
                 <ShoppingBag className="w-4 h-4 text-[#C4A477]" />
-                <span>Bag</span>
+                <span className="hidden sm:inline">Bag</span>
                 <span className="ml-0.5 px-1.5 py-0.5 text-[11px] font-bold bg-[#593829] text-[#FAF5EC] rounded-full tabular-nums">
                   {cartCount}
                 </span>

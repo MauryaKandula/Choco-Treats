@@ -1,0 +1,27 @@
+name = "choco-by-ammu-alerts"
+main = "src/server/alertsWorker.ts"
+compatibility_date = "2026-01-15"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+APP_URL = "https://chocobyammu.com"
+BUSINESS_ORDER_PHONE = "+918977927589"
+BUSINESS_OWNER_EMAIL = "chocobyammu@gmail.com"
+EMAIL_PROVIDER = "cloudflare"
+EMAIL_FROM = "orders@alerts.chocobyammu.com"
+ENABLE_LIVE_EMAIL = "true"
+ENABLE_LIVE_SMS = "true"
+
+[[send_email]]
+name = "EMAIL"
+destination_address = "chocobyammu@gmail.com"
+allowed_sender_addresses = ["orders@alerts.chocobyammu.com"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "choco-by-ammu-db"
+database_id = "eae1052c-6a86-49d6-9fcd-928c855589ba"

@@ -614,6 +614,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const persisted: TrackedOrder = data.order;
+    if (!persisted?.orderId || !persisted.trackingToken || !Array.isArray(persisted.items)) {
+      throw new Error('Order not verified. Retry to check the same order.');
+    }
     setRecentOrderRef({
       orderId: persisted.orderId,
       phoneLast4: persisted.phoneLast4 || '',

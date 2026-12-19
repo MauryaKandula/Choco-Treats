@@ -24,6 +24,8 @@ export interface NotificationEnv {
   ENABLE_LIVE_EMAIL?: string;
   ENABLE_LIVE_SMS?: string;
   ENABLE_AUTOMATED_WHATSAPP?: string;
+  ALERT_WORKER?: string;
+  EMAIL?: { send(input: { from: string; to: string; subject: string; text: string }): Promise<{messageId?: string} | void> };
   EMAIL_PROVIDER?: string;
   EMAIL_API_KEY?: string;
   EMAIL_FROM?: string;
@@ -44,7 +46,7 @@ export function computeNextRetryIso(attempts: number, nowMs = Date.now()): strin
   return new Date(nowMs + BACKOFF_MINUTES[idx] * 60_000).toISOString();
 }
 
-export async function enqueueOrderNotifications(params: {
+export async function buildOrderNotifications(params: {
   store: DataStore;
   order: TrackedOrder;
   config: BusinessConfig;
@@ -81,12 +83,12 @@ export async function enqueueOrderNotifications(params: {
     isRead: false,
     createdAt: nowIso,
   };
-  await store.createPortalNotification(portalAlert);
+
 
   const createdJobs: NotificationLogRecord[] = [];
 
   // Record portal delivery in durable outbox for unified audit visibility
-  const portalJobRes = await store.enqueueOutboxJob({
+  createdJobs.push({
     id: `out-${Date.now()}-${randomHex(4)}`,
     idempotencyKey: `order:${order.orderId}:portal:admin-portal`,
     orderId: order.orderId,
@@ -101,7 +103,7 @@ export async function enqueueOrderNotifications(params: {
     createdAt: nowIso,
     updatedAt: nowIso,
   });
-  createdJobs.push(portalJobRes.job);
+
 
   // 2. Gather verified, active recipients per channel
   const recipients = await store.listNotificationRecipients();
@@ -114,7 +116,7 @@ export async function enqueueOrderNotifications(params: {
   // Add default business phone for SMS if not explicitly listed
   const defaultSmsPhone =
     env.BUSINESS_ORDER_PHONE || config.businessPhone.replace(/\s+/g, '') || '+918977927589';
-  if (!targets.some((t) => t.channel === 'sms' && t.destination === defaultSmsPhone)) {
+  if (!targets.some((t) => t.channel === 'sms' && t.destination.replace(/\D/g,'') === defaultSmsPhone.replace(/\D/g,''))) {
     targets.push({ channel: 'sms', destination: defaultSmsPhone });
   }
 
@@ -146,8 +148,7 @@ export async function enqueueOrderNotifications(params: {
       createdAt: nowIso,
       updatedAt: nowIso,
     };
-    const res = await store.enqueueOutboxJob(job);
-    createdJobs.push(res.job);
+    createdJobs.push(job);
   }
 
   return { outboxJobs: createdJobs, portalAlert };
@@ -160,6 +161,7 @@ function resolveProviderLabel(
 ): string {
   switch (channel) {
     case 'email':
+      if (env.EMAIL_PROVIDER === 'cloudflare') return 'Cloudflare Email';
       return config.featureFlags.enableLiveEmail && env.EMAIL_API_KEY
         ? `${env.EMAIL_PROVIDER || 'Transactional Email'} (Live)`
         : 'Email Channel (Disabled — Pending Confirmed Email & Provider Key)';
@@ -189,6 +191,13 @@ const defaultLiveDispatcher: OutboxDispatcher = async (job, env) => {
   if (job.channel === 'email') {
     const apiKey = env.EMAIL_API_KEY;
     const from = env.EMAIL_FROM || 'orders@chocobyammu.com';
+    if (env.EMAIL_PROVIDER === 'cloudflare' && env.EMAIL) {
+      if (job.recipient !== env.BUSINESS_OWNER_EMAIL) return { ok: false, error: 'Unverified destination' };
+      const result = await env.EMAIL.send({
+        from, to: job.recipient, subject: 'Choco by Ammu • New order ' + job.orderId, text: job.body,
+      });
+      return { ok: true, providerReference: result?.messageId };
+    }
     if (!apiKey) {
       return { ok: false, error: 'Missing EMAIL_API_KEY.' };
     }
@@ -196,6 +205,7 @@ const defaultLiveDispatcher: OutboxDispatcher = async (job, env) => {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
+        'Idempotency-Key': job.id,
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
@@ -210,33 +220,41 @@ const defaultLiveDispatcher: OutboxDispatcher = async (job, env) => {
       return { ok: false, error: `Email provider HTTP ${res.status}` };
     }
     const payload = (await res.json().catch(() => ({}))) as { id?: string };
-    return { ok: true, providerReference: payload.id || `email-${Date.now()}` };
+    return payload.id ? { ok: true, providerReference: payload.id } : { ok: false, error: 'Missing email provider receipt.' };
   }
 
   if (job.channel === 'sms') {
-    if (!env.MSG91_AUTH_KEY || !env.MSG91_DLT_ORDER_TEMPLATE_ID) {
+    if (job.recipient.replace(/\D/g, '') !== env.BUSINESS_ORDER_PHONE?.replace(/\D/g, '')) {
+      return {ok:false, error:'Unapproved SMS destination'};
+    }
+    if (!env.MSG91_AUTH_KEY || !env.MSG91_DLT_ORDER_TEMPLATE_ID || !env.MSG91_SENDER_ID) {
       return { ok: false, error: 'Missing MSG91_AUTH_KEY or MSG91_DLT_ORDER_TEMPLATE_ID.' };
     }
     const res = await fetch('https://control.msg91.com/api/v5/flow/', {
       method: 'POST',
+      signal: AbortSignal.timeout(10000),
       headers: {
         authkey: env.MSG91_AUTH_KEY,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
         template_id: env.MSG91_DLT_ORDER_TEMPLATE_ID,
-        sender: env.MSG91_SENDER_ID || 'CHOCAM',
+        sender: env.MSG91_SENDER_ID,
         short_url: '0',
-        mobiles: job.recipient.replace(/[^0-9]/g, ''),
-        order_reference: job.orderId || '',
-        message: job.body,
+        recipients: [{
+          mobiles: job.recipient.replace(/[^0-9]/g, ''),
+          order_reference: job.orderId || '',
+        }],
       }),
     });
     if (!res.ok) {
       return { ok: false, error: `MSG91 HTTP ${res.status}` };
     }
-    const payload = (await res.json().catch(() => ({}))) as { request_id?: string };
-    return { ok: true, providerReference: payload.request_id || `msg91-${Date.now()}` };
+    const payload = (await res.json().catch(() => ({}))) as { type?: string; request_id?: string; message?: string };
+    const reference = payload.request_id || (payload.type === 'success' && payload.message);
+    return reference && payload.type !== 'error'
+      ? { ok: true, providerReference: reference }
+      : { ok: false, error: 'MSG91 did not accept the message. Check template and sender.' };
   }
 
   if (job.channel === 'whatsapp') {
@@ -287,12 +305,13 @@ export async function processNotificationOutbox(params: {
   env: NotificationEnv;
   nowMs?: number;
   dispatcher?: OutboxDispatcher;
-}): Promise<{ processed: number; delivered: number; retrying: number; failed: number; skipped: number }> {
+}): Promise<{ processed: number; sent: number; retrying: number; failed: number; skipped: number }> {
   const { store, config, env, nowMs = Date.now(), dispatcher = defaultLiveDispatcher } = params;
   const nowIso = new Date(nowMs).toISOString();
+  if (env.ALERT_WORKER === 'true') return { processed: 0, sent: 0, retrying: 0, failed: 0, skipped: 0 };
   const dueJobs = await store.listDueOutboxJobs(nowIso);
 
-  let delivered = 0;
+  let sent = 0;
   let retrying = 0;
   let failed = 0;
   let skipped = 0;
@@ -302,16 +321,17 @@ export async function processNotificationOutbox(params: {
       continue;
     }
 
+    if (store.claimJob && !(await store.claimJob(job, nowIso))) continue;
     // Enforce independent channel activation flags & credentials strictly
     const channelEnabled =
       (job.channel === 'email' &&
         config.featureFlags.enableLiveEmail &&
-        Boolean(env.EMAIL_API_KEY) &&
+        Boolean(env.EMAIL_API_KEY || env.EMAIL) &&
         Boolean(job.recipient)) ||
       (job.channel === 'sms' &&
         config.featureFlags.enableLiveSms &&
         Boolean(env.MSG91_AUTH_KEY) &&
-        Boolean(env.MSG91_DLT_ORDER_TEMPLATE_ID)) ||
+        Boolean(env.MSG91_DLT_ORDER_TEMPLATE_ID && env.MSG91_SENDER_ID)) ||
       (job.channel === 'whatsapp' &&
         config.featureFlags.enableAutomatedWhatsApp &&
         Boolean(env.WHATSAPP_CLOUD_ACCESS_TOKEN || env.WHATSAPP_ACCESS_TOKEN) &&
@@ -335,12 +355,12 @@ export async function processNotificationOutbox(params: {
     try {
       const outcome = await dispatcher(job, env);
       if (outcome.ok) {
-        job.deliveryStatus = 'delivered';
+        job.deliveryStatus = 'sent';
         job.providerReference = outcome.providerReference;
         job.lastError = undefined;
         job.nextRetryAt = undefined;
         await store.updateOutboxJob(job);
-        delivered++;
+        sent++;
       } else {
         job.lastError = outcome.error || 'Provider rejected delivery.';
         if (job.attempts >= job.maxAttempts) {
@@ -355,7 +375,7 @@ export async function processNotificationOutbox(params: {
         await store.updateOutboxJob(job);
       }
     } catch (err) {
-      job.lastError = err instanceof Error ? err.message : 'Network error during delivery.';
+      job.lastError = 'Provider unavailable or request timed out.';
       if (job.attempts >= job.maxAttempts) {
         job.deliveryStatus = 'failed';
         job.nextRetryAt = undefined;
@@ -371,7 +391,7 @@ export async function processNotificationOutbox(params: {
 
   return {
     processed: dueJobs.length,
-    delivered,
+    sent,
     retrying,
     failed,
     skipped,

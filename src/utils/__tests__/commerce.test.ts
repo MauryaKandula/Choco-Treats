@@ -75,7 +75,7 @@ describe('Verified Pack-Based Commerce Pricing', () => {
       [{ product: berryWhite, quantity: 3 }],
       'customer',
       'delivery',
-      DEFAULT_BUSINESS_CONFIG
+      { ...DEFAULT_BUSINESS_CONFIG, localDeliveryFee: null }
     );
     expect(unconfigured.deliveryFee).toBe(0);
     expect(unconfigured.deliveryFeeConfirmed).toBe(false);

@@ -20,7 +20,7 @@ export const HomeFAQ: React.FC = () => {
     },
     {
       q: 'How do local delivery and studio pickup work in Visakhapatnam?',
-      a: 'Because small-batch handcrafted chocolate is heat-sensitive, we prioritize local delivery within Visakhapatnam and complimentary studio self-pickup. Delivery fees and exact dispatch windows are confirmed transparently before your batch is prepared.',
+      a: 'Because small-batch handcrafted chocolate is heat-sensitive, we prioritize local delivery within Visakhapatnam and complimentary studio self-pickup. Delivery is free in eligible PIN codes. We confirm the delivery time with you.',
     },
     {
       q: 'How should handcrafted chocolates be stored?',
@@ -28,7 +28,7 @@ export const HomeFAQ: React.FC = () => {
     },
     {
       q: 'How do I place or track an order?',
-      a: `Add your preferred packs to your bag, optionally attach a personalized gift card note, and either place an order directly when live checkout is active or send your prepared order via WhatsApp (${businessConfig.businessPhone}). You can track confirmed orders on the Track Order page using your Order Reference and the last 4 digits of your phone number.`,
+      a: `Add your preferred packs to your bag, optionally attach a personalized gift card note, and place your order directly at checkout. You can track confirmed orders on the Track Order page using your Order Reference and the last 4 digits of your phone number.`,
     },
   ];
 

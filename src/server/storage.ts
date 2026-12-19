@@ -67,7 +67,9 @@ export interface D1PreparedStatement {
   };
 }
 
+type BoundStatement = ReturnType<D1PreparedStatement['bind']>;
 export interface D1DatabaseLike {
+  batch: (queries: BoundStatement[]) => Promise<unknown[]>;
   prepare: (query: string) => D1PreparedStatement;
 }
 
@@ -119,6 +121,8 @@ export interface DataStore {
   restoreStock(lines: { productId: string; quantity: number }[]): Promise<void>;
 
   // Orders & Idempotency
+  commitCheckout?(order: TrackedOrder, key: string, alert: PortalNotification, jobs: NotificationLogRecord[]): Promise<void>;
+  claimJob?(job: NotificationLogRecord, now: string): Promise<boolean>;
   findOrderByIdempotencyKey(key: string): Promise<TrackedOrder | null>;
   createOrder(order: TrackedOrder, idempotencyKey?: string): Promise<void>;
   getOrderById(orderId: string): Promise<TrackedOrder | null>;
@@ -757,6 +761,8 @@ export class D1DataStore implements DataStore {
       requiresClarification: Number(row.requires_clarification) === 1,
       clarificationNote: row.clarification_note ? String(row.clarification_note) : seedFallback.clarificationNote,
       priceConfirmed: Number(row.price_confirmed ?? 1) === 1,
+      unit: String(row.unit || seedFallback.unit),
+      lowStockThreshold: Number(row.low_stock_threshold ?? 5),
       stockQuantity: Number(row.stock_quantity ?? 0),
       isActive: Number(row.is_active ?? 1) === 1,
       publishState: String(row.publish_state || 'published') as ProductSeed['publishState'],
@@ -776,10 +782,10 @@ export class D1DataStore implements DataStore {
       ? 'SELECT * FROM products ORDER BY featured DESC, name ASC'
       : "SELECT * FROM products WHERE is_active = 1 AND publish_state != 'archived' ORDER BY featured DESC, name ASC";
     const { results } = await this.db.prepare(query).bind().all<Record<string, unknown>>();
-    if (!results || results.length === 0) {
-      // Seed verified catalog non-destructively on brand new database
+    if (!results?.length && !(await this.db.prepare('SELECT 1 FROM products LIMIT 1').bind().first())) {
+      // Insert-only so concurrent first visits never reset stock.
       for (const seed of INITIAL_PRODUCT_SEEDS) {
-        await this.upsertProduct(seed);
+        await this.upsertProduct(seed, true);
       }
       return INITIAL_PRODUCT_SEEDS.map((p) => ({ ...p }));
     }
@@ -792,11 +798,10 @@ export class D1DataStore implements DataStore {
       .bind(id)
       .first<Record<string, unknown>>();
     if (row) return this.mapProductRow(row);
-    const seed = INITIAL_PRODUCT_SEEDS.find((s) => s.id === id);
-    return seed ? { ...seed } : null;
+    return null;
   }
 
-  async upsertProduct(product: ProductSeed): Promise<void> {
+  async upsertProduct(product: ProductSeed, seedOnly = false): Promise<void> {
     const now = new Date().toISOString();
     await this.db
       .prepare(
@@ -807,8 +812,8 @@ export class D1DataStore implements DataStore {
           unit, net_quantity, ingredients_summary, allergens_json, cross_contamination_note,
           dietary_info, shelf_life, storage_instructions, stock_quantity, min_order_quantity,
           lead_time_hours, packaging_style, featured, is_experimental, is_active, publish_state,
-          bulk_threshold_packs, seasonal_note, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          bulk_threshold_packs, seasonal_note, low_stock_threshold, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           name = excluded.name,
           category = excluded.category,
@@ -828,7 +833,8 @@ export class D1DataStore implements DataStore {
           publish_state = excluded.publish_state,
           bulk_threshold_packs = excluded.bulk_threshold_packs,
           seasonal_note = excluded.seasonal_note,
-          updated_at = excluded.updated_at`
+          low_stock_threshold = excluded.low_stock_threshold,
+          updated_at = excluded.updated_at WHERE ? = 0`
       )
       .bind(
         product.id,
@@ -868,7 +874,9 @@ export class D1DataStore implements DataStore {
         product.publishState,
         product.bulkThresholdPacks ?? null,
         product.seasonalNote || null,
-        now
+        product.lowStockThreshold ?? 5,
+        now,
+        seedOnly ? 1 : 0
       )
       .run();
   }
@@ -1007,8 +1015,33 @@ export class D1DataStore implements DataStore {
     return row ? this.mapOrderRow(row) : null;
   }
 
-  async createOrder(order: TrackedOrder, idempotencyKey?: string): Promise<void> {
-    await this.db
+  async commitCheckout(order: TrackedOrder, key: string, alert: PortalNotification, jobs: NotificationLogRecord[]) {
+    // The stock_quantity CHECK constraint rolls the whole D1 batch back on oversell.
+    const statements = [this.orderInsert(order, key)];
+    for (const item of order.items) {
+      statements.push(this.db.prepare(
+        `UPDATE products SET stock_quantity = CASE
+          WHEN is_active = 1 AND publish_state = 'published' AND price_confirmed = 1
+            AND requires_clarification = 0 AND
+            (CASE WHEN ? = 'bulk' AND bulk_price_unspecified = 0 THEN bulk_retail_price ELSE customer_price END) = ?
+          THEN stock_quantity - ? ELSE -1 END, updated_at = ? WHERE id = ?`
+      ).bind(order.pricingTier, item.unitPrice, item.quantity, order.createdAt, item.productId));
+    }
+    statements.push(this.alertInsert(alert), ...jobs.map(job => this.jobInsert(job)));
+    await this.db.batch(statements);
+  }
+
+  async claimJob(job: NotificationLogRecord, now: string) {
+    const result = await this.db.prepare(
+      `UPDATE notification_outbox SET delivery_status='queued', updated_at=?, next_retry_at=?
+       WHERE id=? AND attempts=? AND delivery_status IN ('pending','retrying','queued')
+       AND (next_retry_at IS NULL OR next_retry_at<=?)`
+    ).bind(now, new Date(Date.parse(now)+300000).toISOString(), job.id, job.attempts, now).run();
+    return result.meta?.changes === 1;
+  }
+
+  private orderInsert(order: TrackedOrder, idempotencyKey?: string) {
+    return this.db
       .prepare(
         `INSERT INTO orders (
           order_id, idempotency_key, tracking_token, customer_name, customer_phone, phone_last4,
@@ -1058,8 +1091,11 @@ export class D1DataStore implements DataStore {
         JSON.stringify(order.notificationHistory || []),
         order.createdAt,
         new Date().toISOString()
-      )
-      .run();
+      );
+  }
+
+  async createOrder(order: TrackedOrder, idempotencyKey?: string): Promise<void> {
+    await this.orderInsert(order, idempotencyKey).run();
   }
 
   async getOrderById(orderId: string): Promise<TrackedOrder | null> {
@@ -1470,17 +1506,8 @@ export class D1DataStore implements DataStore {
     };
   }
 
-  async enqueueOutboxJob(
-    job: NotificationLogRecord
-  ): Promise<{ created: boolean; job: NotificationLogRecord }> {
-    const existing = await this.db
-      .prepare('SELECT * FROM notification_outbox WHERE idempotency_key = ?')
-      .bind(job.idempotencyKey)
-      .first<Record<string, unknown>>();
-    if (existing) {
-      return { created: false, job: this.mapOutboxRow(existing) };
-    }
-    await this.db
+  private jobInsert(job: NotificationLogRecord) {
+    return this.db
       .prepare(
         `INSERT INTO notification_outbox (
           id, idempotency_key, order_id, channel, recipient, event, body, provider,
@@ -1505,8 +1532,20 @@ export class D1DataStore implements DataStore {
         job.providerReference || null,
         job.createdAt,
         job.updatedAt
-      )
-      .run();
+      );
+  }
+
+  async enqueueOutboxJob(
+    job: NotificationLogRecord
+  ): Promise<{ created: boolean; job: NotificationLogRecord }> {
+    const existing = await this.db
+      .prepare('SELECT * FROM notification_outbox WHERE idempotency_key = ?')
+      .bind(job.idempotencyKey)
+      .first<Record<string, unknown>>();
+    if (existing) {
+      return { created: false, job: this.mapOutboxRow(existing) };
+    }
+    await this.jobInsert(job).run();
     return { created: true, job };
   }
 
@@ -1551,7 +1590,7 @@ export class D1DataStore implements DataStore {
     const { results } = await this.db
       .prepare(
         `SELECT * FROM notification_outbox
-         WHERE delivery_status IN ('pending', 'retrying')
+         WHERE delivery_status IN ('pending', 'retrying', 'queued')
            AND (next_retry_at IS NULL OR next_retry_at <= ?)
          ORDER BY created_at ASC LIMIT 50`
       )
@@ -1560,8 +1599,8 @@ export class D1DataStore implements DataStore {
     return (results || []).map((r) => this.mapOutboxRow(r));
   }
 
-  async createPortalNotification(notif: PortalNotification): Promise<void> {
-    await this.db
+  private alertInsert(notif: PortalNotification) {
+    return this.db
       .prepare(
         'INSERT INTO portal_notifications (id, order_id, title, message, severity, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
       )
@@ -1573,8 +1612,11 @@ export class D1DataStore implements DataStore {
         notif.severity,
         notif.isRead ? 1 : 0,
         notif.createdAt
-      )
-      .run();
+      );
+  }
+
+  async createPortalNotification(notif: PortalNotification): Promise<void> {
+    await this.alertInsert(notif).run();
   }
 
   async listPortalNotifications(limit = 50): Promise<PortalNotification[]> {
