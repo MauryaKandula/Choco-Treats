@@ -209,23 +209,23 @@ export function calculateOrderTotals(
 
   let totalPacks = 0;
   let totalPieces = 0;
-  let customerSubtotal = 0;
-  let bulkSubtotal = 0;
+  let customerSubtotalPaise = 0;
+  let bulkSubtotalPaise = 0;
 
   for (const item of items) {
     const qty = Math.max(0, Math.floor(item.quantity));
     if (qty === 0) continue;
     const packSize = Math.max(1, Math.floor(item.product.packSize || 1));
-    const regularPackPrice = Math.max(0, item.product.customerPrice);
-    const bulkPackPrice =
+    const regularPaise = Math.round(Math.max(0, item.product.customerPrice) * 100);
+    const bulkPaise =
       typeof item.product.bulkRetailPrice === 'number' && item.product.bulkRetailPrice > 0
-        ? item.product.bulkRetailPrice
-        : regularPackPrice;
+        ? Math.round(item.product.bulkRetailPrice * 100)
+        : regularPaise;
 
     totalPacks += qty;
     totalPieces += qty * packSize;
-    customerSubtotal += regularPackPrice * qty;
-    bulkSubtotal += bulkPackPrice * qty;
+    customerSubtotalPaise += regularPaise * qty;
+    bulkSubtotalPaise += bulkPaise * qty;
   }
 
   const bulkThresholdConfigured = bulkMinPacks !== null;
@@ -233,39 +233,42 @@ export function calculateOrderTotals(
   const effectiveTier: PricingTier =
     requestedTier === 'bulk' && bulkEligible ? 'bulk' : 'customer';
 
-  const activeSubtotal = effectiveTier === 'bulk' ? bulkSubtotal : customerSubtotal;
-  const savings =
-    effectiveTier === 'bulk' ? Math.max(0, customerSubtotal - bulkSubtotal) : 0;
+  const activeSubtotalPaise = effectiveTier === 'bulk' ? bulkSubtotalPaise : customerSubtotalPaise;
+  const savingsPaise =
+    effectiveTier === 'bulk' ? Math.max(0, customerSubtotalPaise - bulkSubtotalPaise) : 0;
 
   const hasConfiguredDelivery =
     typeof config.localDeliveryFee === 'number' && config.localDeliveryFee >= 0;
-  const freeThreshold =
+  const freeThresholdPaise =
     typeof config.freeDeliveryThreshold === 'number' && config.freeDeliveryThreshold > 0
-      ? config.freeDeliveryThreshold
+      ? Math.round(config.freeDeliveryThreshold * 100)
       : null;
 
-  let deliveryFee = 0;
+  let deliveryFeePaise = 0;
   let deliveryFeeConfirmed = fulfillmentType === 'pickup';
 
   if (fulfillmentType === 'delivery' && hasConfiguredDelivery) {
     deliveryFeeConfirmed = true;
-    if (activeSubtotal === 0 || (freeThreshold !== null && activeSubtotal >= freeThreshold)) {
-      deliveryFee = 0;
+    if (
+      activeSubtotalPaise === 0 ||
+      (freeThresholdPaise !== null && activeSubtotalPaise >= freeThresholdPaise)
+    ) {
+      deliveryFeePaise = 0;
     } else {
-      deliveryFee = config.localDeliveryFee as number;
+      deliveryFeePaise = Math.round((config.localDeliveryFee as number) * 100);
     }
   }
 
   return {
     totalPacks,
     totalPieces,
-    customerSubtotal,
-    bulkSubtotal,
-    activeSubtotal,
-    savings,
-    deliveryFee,
+    customerSubtotal: customerSubtotalPaise / 100,
+    bulkSubtotal: bulkSubtotalPaise / 100,
+    activeSubtotal: activeSubtotalPaise / 100,
+    savings: savingsPaise / 100,
+    deliveryFee: deliveryFeePaise / 100,
     deliveryFeeConfirmed,
-    grandTotal: activeSubtotal + deliveryFee,
+    grandTotal: (activeSubtotalPaise + deliveryFeePaise) / 100,
     effectiveTier,
     bulkEligible,
     bulkThresholdConfigured,

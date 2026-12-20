@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   ChocolateProduct,
   CartItem,
@@ -18,6 +18,20 @@ import {
   PRODUCT_IMAGES,
 } from '../data/chocolates.ts';
 import { calculateOrderTotals } from '../utils/commerce.ts';
+import {
+  addOrdinaryPackToCart,
+  setOrdinaryPackQuantity,
+  addVariantPackToCart,
+  addCustomBoxAtomically,
+  updateCartLineQuantity,
+  removeCartLine,
+  removeGiftGroup as removeGiftGroupFromCart,
+  reconcileCartWithCatalog,
+  acknowledgeBagPriceChanges,
+  getCombinedSkuQuantity,
+  getOrdinaryProductQuantity as getOrdinaryQtyFromCart,
+  CustomBoxAddResult,
+} from '../utils/cartState.ts';
 
 const DEFAULT_GIFT_CARD: GiftMessageCard = {
   enabled: false,
@@ -119,30 +133,45 @@ function tabToPath(tab: ActiveTab, legalSlug?: LegalPolicySlug): string {
 const ROUTE_TITLES: Record<ActiveTab, string> = {
   home: 'Choco by Ammu — Handcrafted Artisan Chocolates | Visakhapatnam',
   shop: 'Shop Artisan Chocolates — Choco by Ammu',
-  customize: 'Custom Gift Box Builder — Choco by Ammu',
-  bulk: 'Bulk & Corporate Gifting — Choco by Ammu',
-  track: 'Track Your Order — Choco by Ammu',
-  story: 'Our Story & Craftsmanship — Choco by Ammu',
-  certifications: 'Certifications & Food Safety — Choco by Ammu',
+  customize: 'Custom Gift Box — Choco by Ammu',
+  bulk: 'Bulk & Event Orders — Choco by Ammu',
+  track: 'Track Order — Choco by Ammu',
+  story: 'Our Story — Choco by Ammu',
+  certifications: 'Food Safety & Standards — Choco by Ammu',
   contact: 'Contact & FAQ — Choco by Ammu',
-  legal: 'Legal Policies & Grievance Redressal — Choco by Ammu',
-  admin: 'Admin & Operations Portal — Choco by Ammu',
+  legal: 'Policies & Terms — Choco by Ammu',
+  admin: 'Admin Operations — Choco by Ammu',
   'not-found': 'Page Not Found — Choco by Ammu',
 };
 
 const ROUTE_DESCRIPTIONS: Record<ActiveTab, string> = {
-  home: 'Small-batch handcrafted artisan chocolates by Choco by Ammu in Visakhapatnam. Verified pack pricing for Berry, Dry Fruit, White Strips, Lollipop, and Coffee chocolates.',
-  shop: 'Browse handcrafted Choco by Ammu chocolate packs with transparent regular and bulk pricing in Visakhapatnam.',
-  customize: 'Assemble custom artisan chocolate gift boxes paired with complimentary bespoke printed gift message cards.',
-  bulk: 'Event favours, festive boxes, and corporate bulk chocolate orders in Visakhapatnam by Choco by Ammu.',
-  track: 'Verify and track your Choco by Ammu order status and manage email delivery updates.',
-  story: 'Discover how Choco by Ammu tempers and hand-packs small-batch chocolates in Visakhapatnam.',
-  certifications: 'Verified food safety, business registrations, and transparency standards at Choco by Ammu.',
-  contact: 'Contact Choco by Ammu in Visakhapatnam on +91 8977927589 or WhatsApp, or browse answers to common questions.',
-  legal: 'Terms, DPDP privacy policy, Visakhapatnam delivery, refund, cancellation, food safety, and grievance policies.',
+  home: 'Small-batch handcrafted artisan chocolates made fresh in Visakhapatnam by Choco by Ammu.',
+  shop: 'Shop handcrafted chocolate packs with transparent whole-pack pricing in Visakhapatnam.',
+  customize: 'Assemble custom artisan chocolate gift boxes paired with printed gift message cards.',
+  bulk: 'Event favours, festive hampers, and bulk chocolate orders in Visakhapatnam by Choco by Ammu.',
+  track: 'Track your Choco by Ammu order status and manage email delivery updates.',
+  story: 'How Choco by Ammu tempers and hand-packs small-batch chocolates in Visakhapatnam.',
+  certifications: 'Food safety, hygiene practices, and published business standards at Choco by Ammu.',
+  contact: 'Contact Choco by Ammu in Visakhapatnam on +91 8977927589 or WhatsApp.',
+  legal: 'Terms, DPDP privacy policy, Visakhapatnam delivery, refund, cancellation, and grievance policies.',
   admin: 'Restricted staff and store owner operations portal.',
   'not-found': 'The requested page could not be found on Choco by Ammu.',
 };
+
+export interface TermsChangedError extends Error {
+  code: 'TERMS_CHANGED';
+  expectedGrandTotal: number;
+  currentGrandTotal: number;
+}
+
+export function isTermsChangedError(err: unknown): err is TermsChangedError {
+  return Boolean(
+    err &&
+      typeof err === 'object' &&
+      'code' in err &&
+      (err as { code?: string }).code === 'TERMS_CHANGED'
+  );
+}
 
 interface SubmitOrderPayload {
   customerName: string;
@@ -167,6 +196,7 @@ interface SubmitOrderPayload {
   notes?: string;
   giftCard?: GiftMessageCard;
   idempotencyKey: string;
+  expectedGrandTotal?: number;
 }
 
 interface SubmitOrderResult {
@@ -180,12 +210,16 @@ export interface RecentPlacedOrderRef {
   trackingToken?: string;
 }
 
+export type CatalogStatus = 'loading' | 'ready' | 'error';
+
 interface AppContextType {
   activeTab: ActiveTab;
   setActiveTab: (tab: ActiveTab) => void;
   activeLegalPolicy: LegalPolicySlug;
   openLegalPolicy: (slug: LegalPolicySlug) => void;
   products: ChocolateProduct[];
+  catalogStatus: CatalogStatus;
+  catalogError: string | null;
   certificates: CertificateRecord[];
   refreshServerData: () => Promise<void>;
   cart: CartItem[];
@@ -197,11 +231,19 @@ interface AppContextType {
     quantity?: number,
     selectedWrapper?: string,
     notes?: string
-  ) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
-  removeFromCart: (productId: string) => void;
+  ) => boolean;
+  updateQuantity: (cartItemKey: string, quantity: number) => boolean;
+  updateOrdinaryQuantity: (product: ChocolateProduct, quantity: number) => boolean;
+  removeFromCart: (cartItemKey: string) => void;
+  removeGiftGroup: (giftGroupId: string) => void;
   clearCart: () => void;
   getProductQuantity: (productId: string) => number;
+  getOrdinaryProductQuantity: (productId: string) => number;
+  bagReviewNotices: string[];
+  requiresBagReview: boolean;
+  hasBlockingBagIssues: boolean;
+  acknowledgeBagChanges: () => void;
+  removeUnavailableItems: () => void;
   cartCount: number;
   cartPiecesCount: number;
   cartSubtotal: number;
@@ -238,7 +280,7 @@ interface AppContextType {
   setActivePolicyModal: (modal: 'delivery' | 'storage' | 'cancellation' | 'privacy' | null) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
-  addCustomBoxToCart: (order: CustomBoxOrder) => void;
+  addCustomBoxToCart: (order: CustomBoxOrder) => CustomBoxAddResult;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -260,6 +302,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     initialRoute.legalSlug || 'terms'
   );
   const [products, setProducts] = useState<ChocolateProduct[]>(INITIAL_PRODUCTS);
+  const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>('loading');
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [certificates, setCertificates] = useState<CertificateRecord[]>(INITIAL_CERTIFICATES);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isWishlistOpen, setIsWishlistOpen] = useState(false);
@@ -353,7 +397,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? `${prod.name} (${prod.packLabel}) — Choco by Ammu`
       : ROUTE_TITLES[activeTab] || ROUTE_TITLES.home;
     const description = prod
-      ? `${prod.shortDescription} Price ₹${prod.customerPrice} (${prod.packLabel}) in Visakhapatnam.`
+      ? `${prod.shortDescription}${
+          prod.priceConfirmed && !prod.requiresClarification && prod.customerPrice > 0
+            ? ` ₹${prod.customerPrice} (${prod.packLabel}) in Visakhapatnam.`
+            : ` (${prod.packLabel}) in Visakhapatnam.`
+        }`
       : ROUTE_DESCRIPTIONS[activeTab] || ROUTE_DESCRIPTIONS.home;
 
     document.title = title;
@@ -377,10 +425,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       canonical.href = `https://chocobyammu.com${pathPart}`;
     }
 
-    // Dynamic Product + Offer + BreadcrumbList JSON-LD for active product pages
     const scriptId = 'dynamic-product-jsonld';
     const existingScript = document.getElementById(scriptId);
-    if (prod) {
+    if (prod && prod.priceConfirmed && !prod.requiresClarification && prod.customerPrice > 0) {
       const schemaEl = (existingScript || document.createElement('script')) as HTMLScriptElement;
       schemaEl.id = scriptId;
       schemaEl.type = 'application/ld+json';
@@ -400,9 +447,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               priceCurrency: 'INR',
               price: String(prod.customerPrice),
               availability:
-                prod.stockQuantity > 0 && !prod.requiresClarification
+                prod.stockQuantity > 0
                   ? 'https://schema.org/InStock'
-                  : 'https://schema.org/LimitedAvailability',
+                  : 'https://schema.org/OutOfStock',
             },
           },
           {
@@ -442,7 +489,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('popstate', onPopState);
   }, [products]);
 
+  // Hydrate raw stored bag without reviving missing products from INITIAL_PRODUCTS.
+  // Live reconciliation runs once /api/products returns.
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(CART_STORAGE_KEY);
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is CartItem =>
+          Boolean(item && item.product && typeof item.product.id === 'string' && item.quantity > 0)
+      );
+    } catch {
+      return [];
+    }
+  });
+
+  const [bagReviewNotices, setBagReviewNotices] = useState<string[]>([]);
+
   const refreshServerData = useCallback(async () => {
+    setCatalogError(null);
     try {
       const [cfgRes, prodRes, certRes] = await Promise.all([
         fetch('/api/config'),
@@ -464,26 +531,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       if (prodRes.ok) {
         const data = await prodRes.json();
-        if (Array.isArray(data?.products) && data.products.length > 0) {
-          setProducts((prev) =>
-            data.products.map((srv: ChocolateProduct & { imageKey?: string }) => {
-              const localMatch =
-                prev.find((p) => p.id === srv.id) ||
-                INITIAL_PRODUCTS.find((p) => p.id === srv.id);
-              const fallbackImg =
+        if (Array.isArray(data?.products)) {
+          const mappedLive: ChocolateProduct[] = data.products.map(
+            (srv: ChocolateProduct & { imageKey?: string }) => {
+              const localMatch = INITIAL_PRODUCTS.find((p) => p.id === srv.id);
+              const matchedImg =
                 (srv.imageKey &&
                   PRODUCT_IMAGES[srv.imageKey as keyof typeof PRODUCT_IMAGES]) ||
                 localMatch?.image ||
-                INITIAL_PRODUCTS[0].image;
+                srv.image ||
+                '';
+              const gallery =
+                Array.isArray(localMatch?.galleryImages) && localMatch.galleryImages.length > 0
+                  ? Array.from(new Set(localMatch.galleryImages.filter(Boolean)))
+                  : matchedImg
+                    ? [matchedImg]
+                    : [];
               return {
-                ...(localMatch || INITIAL_PRODUCTS[0]),
+                ...(localMatch || {}),
                 ...srv,
-                image: fallbackImg,
-                galleryImages: localMatch?.galleryImages || [fallbackImg],
-              };
-            })
+                image: matchedImg,
+                galleryImages: gallery,
+              } as ChocolateProduct;
+            }
           );
+
+          setProducts(mappedLive);
+          setCatalogStatus('ready');
+
+          setCart((prevCart) => {
+            if (prevCart.length === 0) return prevCart;
+            const reconciled = reconcileCartWithCatalog(prevCart, mappedLive);
+            setBagReviewNotices(reconciled.notices);
+            return reconciled.cart;
+          });
+        } else {
+          setCatalogStatus('ready');
         }
+      } else {
+        setCatalogStatus('error');
+        setCatalogError('Unable to reach live menu right now. Showing last verified catalogue.');
       }
       if (certRes.ok) {
         const data = await certRes.json();
@@ -492,30 +579,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
     } catch {
-      // Offline / static preview fallback: retain bundled verified catalog
+      // Offline or unreachable backend: mark error transparently while keeping bundled catalogue viewable
+      setCatalogStatus('error');
+      setCatalogError('Connection interrupted. Showing last verified catalogue — retry to confirm live stock.');
     }
   }, []);
 
   useEffect(() => {
     refreshServerData();
   }, [refreshServerData]);
-
-  // Cart state persisted to localStorage (only valid active catalog products)
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      if (!saved) return [];
-      const parsed: CartItem[] = JSON.parse(saved);
-      return parsed
-        .map((item) => {
-          const catalogMatch = INITIAL_PRODUCTS.find((p) => p.id === item.product.id);
-          return catalogMatch ? { ...item, product: catalogMatch } : null;
-        })
-        .filter((x): x is CartItem => x !== null);
-    } catch {
-      return [];
-    }
-  });
 
   const [giftCard, setGiftCard] = useState<GiftMessageCard>(() => {
     try {
@@ -591,6 +663,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     0
   );
 
+  const requiresBagReview = useMemo(
+    () => cart.some((item) => Boolean(item.reconciliation)),
+    [cart]
+  );
+
+  const hasBlockingBagIssues = useMemo(
+    () =>
+      cart.some(
+        (item) =>
+          item.reconciliation &&
+          item.reconciliation.status !== 'price_changed'
+      ),
+    [cart]
+  );
+
+  const acknowledgeBagChanges = useCallback(() => {
+    setCart((prev) => acknowledgeBagPriceChanges(prev));
+    setBagReviewNotices((prev) =>
+      prev.filter((msg) => !msg.includes('updated from ₹'))
+    );
+  }, []);
+
+  const removeUnavailableItems = useCallback(() => {
+    setCart((prev) =>
+      prev.filter(
+        (item) =>
+          !item.reconciliation ||
+          (item.reconciliation.status !== 'unavailable' &&
+            item.reconciliation.status !== 'sold_out')
+      )
+    );
+    setBagReviewNotices([]);
+  }, []);
+
   const submitCheckoutOrder = async (payload: SubmitOrderPayload): Promise<SubmitOrderResult> => {
     const res = await fetch('/api/orders', {
       method: 'POST',
@@ -610,6 +716,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 409 && data?.code === 'TERMS_CHANGED') {
+        refreshServerData();
+        const err = new Error(
+          data?.error || 'Order pricing updated since you reviewed your bag.'
+        ) as TermsChangedError;
+        err.code = 'TERMS_CHANGED';
+        err.expectedGrandTotal = Number(data.expectedGrandTotal);
+        err.currentGrandTotal = Number(data.currentGrandTotal);
+        throw err;
+      }
       throw new Error(data?.error || 'Could not place order. Please review your details.');
     }
 
@@ -637,9 +753,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     if (targetProduct) {
       showToast(
-        exists
-          ? `Removed ${targetProduct.name} from Saved`
-          : `Saved ${targetProduct.name}`
+        exists ? `Removed ${targetProduct.name} from Saved` : `Saved ${targetProduct.name}`
       );
     }
   };
@@ -653,100 +767,127 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const wishlistProducts = products.filter((p) => wishlistIds.includes(p.id));
 
-  const getProductQuantity = (productId: string): number => {
-    return cart
-      .filter((item) => item.product.id === productId)
-      .reduce((sum, item) => sum + item.quantity, 0);
-  };
+  const getProductQuantity = (productId: string): number =>
+    getCombinedSkuQuantity(cart, productId);
+
+  const getOrdinaryProductQuantity = (productId: string): number =>
+    getOrdinaryQtyFromCart(cart, productId);
 
   const addToCart = (
     product: ChocolateProduct,
     quantity = 1,
     selectedWrapper?: string,
     notes?: string
-  ) => {
-    if (!product.priceConfirmed || product.requiresClarification) {
-      showToast(`"${product.name}" is currently enquiry-only. Contact us on WhatsApp.`);
-      return;
-    }
-    const itemKey = `${product.id}::${selectedWrapper || ''}::${notes || ''}`;
+  ): boolean => {
+    const liveProduct = products.find((p) => p.id === product.id) || product;
+    let succeeded = false;
+    let errorMsg: string | undefined;
+
     setCart((prev) => {
-      const existingIndex = prev.findIndex(
-        (item) =>
-          (item.cartItemKey ||
-            `${item.product.id}::${item.selectedWrapper || ''}::${item.customizationNotes || ''}`) ===
-          itemKey
-      );
-      if (existingIndex > -1) {
-        const next = [...prev];
-        next[existingIndex] = {
-          ...next[existingIndex],
-          quantity: next[existingIndex].quantity + quantity,
-        };
-        return next;
-      }
-      return [
-        ...prev,
-        { cartItemKey: itemKey, product, quantity, selectedWrapper, customizationNotes: notes },
-      ];
+      const result =
+        selectedWrapper || notes
+          ? addVariantPackToCart(prev, liveProduct, quantity, selectedWrapper, notes)
+          : addOrdinaryPackToCart(prev, liveProduct, quantity);
+      succeeded = result.ok;
+      errorMsg = result.error;
+      return result.cart;
     });
+
+    if (!succeeded && errorMsg) {
+      showToast(errorMsg);
+      return false;
+    }
     setCartPulseKey((k) => k + 1);
-    showToast(`Added ${quantity} × ${product.name} (${product.packLabel})`);
+    showToast(`Added ${quantity} × ${liveProduct.name}`);
+    return true;
   };
 
-  const updateQuantity = (productIdOrKey: string, quantity: number) => {
-    setCartPulseKey((k) => k + 1);
-    if (quantity <= 0) {
-      removeFromCart(productIdOrKey);
-      return;
-    }
+  const updateOrdinaryQuantity = (product: ChocolateProduct, quantity: number): boolean => {
+    const liveProduct = products.find((p) => p.id === product.id) || product;
+    let succeeded = false;
+    let errorMsg: string | undefined;
+
     setCart((prev) => {
-      const idx = prev.findIndex(
-        (item) => item.cartItemKey === productIdOrKey || item.product.id === productIdOrKey
-      );
-      if (idx === -1) return prev;
-      const next = [...prev];
-      next[idx] = { ...next[idx], quantity };
-      return next;
+      const result = setOrdinaryPackQuantity(prev, liveProduct, quantity);
+      succeeded = result.ok;
+      errorMsg = result.error;
+      return result.cart;
     });
+
+    if (!succeeded && errorMsg) {
+      showToast(errorMsg);
+      return false;
+    }
+    setCartPulseKey((k) => k + 1);
+    return true;
   };
 
-  const removeFromCart = (productIdOrKey: string) => {
+  const updateQuantity = (cartItemKey: string, quantity: number): boolean => {
+    let succeeded = false;
+    let errorMsg: string | undefined;
+
+    setCart((prev) => {
+      const result = updateCartLineQuantity(prev, cartItemKey, quantity, products);
+      succeeded = result.ok;
+      errorMsg = result.error;
+      return result.cart;
+    });
+
+    if (!succeeded && errorMsg) {
+      showToast(errorMsg);
+      return false;
+    }
     setCartPulseKey((k) => k + 1);
-    setCart((prev) =>
-      prev.filter(
-        (item) => item.cartItemKey !== productIdOrKey && item.product.id !== productIdOrKey
-      )
+    return true;
+  };
+
+  const removeFromCart = (cartItemKey: string) => {
+    setCartPulseKey((k) => k + 1);
+    setCart((prev) => removeCartLine(prev, cartItemKey));
+  };
+
+  const removeGiftGroup = (giftGroupId: string) => {
+    setCartPulseKey((k) => k + 1);
+    setCart((prev) => removeGiftGroupFromCart(prev, giftGroupId));
+    showToast('Removed gift box from bag');
+  };
+
+  const clearCart = () => {
+    setCart([]);
+    setBagReviewNotices([]);
+  };
+
+  // Single validated atomic addition for a Custom Gift Box
+  const addCustomBoxToCart = (boxOrder: CustomBoxOrder): CustomBoxAddResult => {
+    let captured: CustomBoxAddResult = {
+      ok: false,
+      cart,
+      addedPacks: 0,
+      addedPieces: 0,
+      addedTotal: 0,
+    };
+
+    setCart((prev) => {
+      const result = addCustomBoxAtomically(prev, products, boxOrder, giftCard);
+      captured = result;
+      return result.cart;
+    });
+
+    if (!captured.ok) {
+      if (captured.error) showToast(captured.error);
+      return captured;
+    }
+
+    if (captured.giftCard) {
+      setGiftCard(captured.giftCard);
+    }
+
+    setCartPulseKey((k) => k + 1);
+    showToast(
+      `Added gift box · ${captured.addedPacks} pack${captured.addedPacks === 1 ? '' : 's'} · ${businessConfig.currencySymbol}${captured.addedTotal}`
     );
-  };
-
-  const clearCart = () => setCart([]);
-
-  // Custom Gift Box builder adds selected verified packs to bag and pre-fills bespoke gift card
-  const addCustomBoxToCart = (boxOrder: CustomBoxOrder) => {
-    const selections = boxOrder.selectedPacks || boxOrder.selectedFlavors || {};
-    for (const [productId, quantity] of Object.entries(selections)) {
-      const prod = products.find((p) => p.id === productId);
-      if (prod && prod.priceConfirmed && !prod.requiresClarification && quantity > 0) {
-        addToCart(
-          prod,
-          quantity,
-          boxOrder.wrapperStyle,
-          `Gift Box (${boxOrder.occasion})${boxOrder.desiredDate ? ` · Date: ${boxOrder.desiredDate}` : ''}`
-        );
-      }
-    }
-
-    if (boxOrder.customText && boxOrder.customText.trim()) {
-      setGiftCard((prev) => ({
-        ...prev,
-        enabled: true,
-        occasion: boxOrder.occasion || prev.occasion,
-        message: boxOrder.customText.trim(),
-      }));
-    }
-
     setIsCartOpen(true);
+    return captured;
   };
 
   const updateBusinessConfig = (updates: Partial<BusinessConfig>) => {
@@ -771,6 +912,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeLegalPolicy,
         openLegalPolicy,
         products,
+        catalogStatus,
+        catalogError,
         certificates,
         refreshServerData,
         cart,
@@ -779,9 +922,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         closeCart: () => setIsCartOpen(false),
         addToCart,
         updateQuantity,
+        updateOrdinaryQuantity,
         removeFromCart,
+        removeGiftGroup,
         clearCart,
         getProductQuantity,
+        getOrdinaryProductQuantity,
+        bagReviewNotices,
+        requiresBagReview,
+        hasBlockingBagIssues,
+        acknowledgeBagChanges,
+        removeUnavailableItems,
         cartCount,
         cartPiecesCount,
         cartSubtotal: totals.customerSubtotal,

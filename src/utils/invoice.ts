@@ -24,7 +24,7 @@ export function buildOrderDocumentHtml(
 ): string {
   const titleMap: Record<DocumentKind, string> = {
     acknowledgement: 'Order Acknowledgement',
-    invoice: 'Order Invoice',
+    invoice: 'Order Summary',
     receipt: 'Paid Payment Receipt',
     packing_slip: 'Studio Dispatch Packing Slip',
   };
@@ -69,40 +69,51 @@ export function buildOrderDocumentHtml(
     })
     .join('');
 
+  const baseOrigin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : config.domain || 'https://chocobyammu.com';
+  const officialLogoUrl = `${baseOrigin.replace(/\/+$/, '')}/assets/aistudio/Logo_a55a2647.png`;
+
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>${escapeHtml(docTitle)} — ${escapeHtml(order.orderId)} | Choco by Ammu</title>
   <style>
-    body { font-family: 'Segoe UI', Arial, sans-serif; color: #21130F; background: #FAF5EC; margin: 0; padding: 24px; }
-    .sheet { max-width: 760px; margin: 0 auto; background: #FFFDF9; border: 1px solid #C4A477; border-radius: 16px; padding: 32px; }
-    .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #21130F; padding-bottom: 16px; margin-bottom: 20px; }
-    .brand { font-size: 26px; font-weight: 700; color: #21130F; margin: 0; }
-    .muted { color: #593829; font-size: 12px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; font-size: 13px; }
-    .card { background: #FAF5EC; border: 1px solid #C4A477; border-radius: 10px; padding: 14px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
-    th { text-align: left; padding: 10px; background: #21130F; color: #FAF5EC; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+    body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif; color: #1A120E; background: #FFFFFF; margin: 0; padding: 24px; }
+    .sheet { max-width: 760px; margin: 0 auto; background: #FFFFFF; border: 1px solid #D6C9B8; border-radius: 10px; padding: 28px; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1.5px solid #1A120E; padding-bottom: 14px; margin-bottom: 18px; }
+    .brand-lockup { display: flex; align-items: center; gap: 12px; }
+    .brand-logo { width: 72px; height: 48px; object-fit: contain; border-radius: 6px; display: block; flex-shrink: 0; }
+    .brand { font-size: 24px; font-weight: 700; color: #1A120E; margin: 0; font-family: Georgia, serif; line-height: 1.1; }
+    .muted { color: #544236; font-size: 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; font-size: 13px; }
+    .card { background: #FAF8F5; border: 1px solid #E3D9CC; border-radius: 8px; padding: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 18px; }
+    th { text-align: left; padding: 9px 10px; background: #F4EFE8; color: #1A120E; border-bottom: 1.5px solid #1A120E; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
     .totals { max-width: 320px; margin-left: auto; font-size: 13px; }
     .totals div { display: flex; justify-content: space-between; padding: 5px 0; }
-    .grand { border-top: 2px solid #21130F; font-size: 17px; font-weight: 700; padding-top: 8px; margin-top: 4px; }
-    .footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #C4A477; font-size: 11px; color: #593829; text-align: center; }
-    @media print { body { background: #fff; padding: 0; } .sheet { border: none; } }
+    .grand { border-top: 1.5px solid #1A120E; font-size: 16px; font-weight: 700; padding-top: 8px; margin-top: 4px; }
+    .footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #D6C9B8; font-size: 11px; color: #544236; text-align: center; }
+    @media print { body { background: #FFFFFF; padding: 0; } .sheet { border: none; padding: 0; } .card { background: #FFFFFF; } }
   </style>
 </head>
 <body>
   <div class="sheet">
     <div class="top">
-      <div>
-        <h1 class="brand">${escapeHtml(config.brandName)}</h1>
-        <div class="muted">${escapeHtml(config.serviceableCity)} · https://chocobyammu.com</div>
-        <div class="muted">Phone / WhatsApp: ${escapeHtml(config.businessPhone)}</div>
-        ${
-          config.emailConfirmed && config.ownerEmail
-            ? `<div class="muted">Email: ${escapeHtml(config.ownerEmail)}</div>`
-            : ''
-        }
+      <div class="brand-lockup">
+        <img src="${escapeHtml(officialLogoUrl)}" alt="${escapeHtml(config.brandName)} logo" width="72" height="48" class="brand-logo" />
+        <div>
+          <h1 class="brand">${escapeHtml(config.brandName)}</h1>
+          <div class="muted">${escapeHtml(config.serviceableCity)} · https://chocobyammu.com</div>
+          <div class="muted">Phone / WhatsApp: ${escapeHtml(config.businessPhone)}</div>
+          ${
+            config.emailConfirmed && config.ownerEmail
+              ? `<div class="muted">Email: ${escapeHtml(config.ownerEmail)}</div>`
+              : ''
+          }
+        </div>
       </div>
       <div style="text-align:right;">
         <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.1em;color:#593829;font-weight:700;">${escapeHtml(docTitle)}</div>
@@ -176,6 +187,7 @@ export function buildOrderDocumentHtml(
     }
 
     <div class="footer">
+      Amounts shown are in INR per pack. This document is an order summary/receipt and not a GST tax invoice.<br/>
       Store in a cool, dry place away from direct sunlight. Prepared in a kitchen handling dairy, nuts, and coffee.<br/>
       Thank you for choosing ${escapeHtml(config.brandName)} · Enquiries & Support: ${escapeHtml(config.businessPhone)}
     </div>

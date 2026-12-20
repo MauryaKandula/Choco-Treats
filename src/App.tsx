@@ -12,9 +12,8 @@ import { SavedDrawer } from './components/wishlist/SavedDrawer.tsx';
 import { MobileOrderBar } from './components/common/MobileOrderBar.tsx';
 import { PolicyModal } from './components/common/PolicyModal.tsx';
 import { ProductDetailModal } from './components/shop/ProductDetailModal.tsx';
-import { CheckCircle2, ArrowRight, Sparkles, BookOpen, MessageCircle } from 'lucide-react';
+import { CheckCircle2, ArrowRight, MessageCircle } from 'lucide-react';
 
-// Route-level code splitting for secondary views so the initial storefront stays fast
 const ShopCatalog = lazy(() =>
   import('./components/shop/ShopCatalog.tsx').then((m) => ({ default: m.ShopCatalog }))
 );
@@ -50,9 +49,9 @@ const NotFoundView = lazy(() =>
 
 const RouteFallback: React.FC = () => (
   <div className="min-h-[50vh] flex items-center justify-center px-4 py-16">
-    <div className="text-center space-y-2">
-      <div className="w-8 h-8 mx-auto rounded-full border-2 border-[#C4A477] border-t-[#21130F] animate-spin" />
-      <p className="text-xs uppercase tracking-widest text-[#593829] font-semibold">Loading…</p>
+    <div className="text-center space-y-2.5">
+      <div className="w-7 h-7 mx-auto rounded-full border-2 border-[rgba(215,189,150,0.22)] border-t-[#D4AF7A] animate-spin" />
+      <p className="text-[11px] uppercase tracking-[0.2em] text-[#B39F8D]">Loading</p>
     </div>
   </div>
 );
@@ -62,39 +61,49 @@ const RevealSection: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   if (prefersReducedMotion) return <div>{children}</div>;
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 14 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
     >
       {children}
     </motion.div>
   );
 };
 
-// Focused Homepage Bulk & Corporate Gifting + Our Story Preview Band
+// Focused Homepage Bulk & Maker Story Band — zero hardcoded price tables
 const HomeBulkAndStoryBand: React.FC = () => {
-  const { setActiveTab, businessConfig } = useApp();
+  const { setActiveTab, businessConfig, products } = useApp();
+  const bulkCount = products.filter(
+    (p) =>
+      p.isActive &&
+      p.publishState === 'published' &&
+      typeof p.bulkRetailPrice === 'number' &&
+      !p.bulkPriceUnspecified
+  ).length;
 
   return (
-    <section className="py-16 sm:py-20 border-b border-[#C4A477]/30 bg-[#FFFDF9]/60">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Bulk & Corporate Gifting */}
-        <div className="p-8 sm:p-10 rounded-3xl bg-[#21130F] text-[#FAF5EC] border border-[#C4A477]/30 flex flex-col justify-between gap-6">
+    <section className="py-14 sm:py-20 border-b border-[rgba(215,189,150,0.14)] editorial-grain">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-[10] grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
+        {/* Bulk & Events */}
+        <div className="p-7 sm:p-9 rounded-2xl bg-[#17100D] border border-[rgba(215,189,150,0.16)] flex flex-col justify-between gap-6">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-[#C4A477] font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Bulk & Corporate Gifting</span>
-            </div>
-            <h2 className="text-3xl font-serif-luxury font-bold tracking-tight">
-              Weddings, Celebrations & Retail Orders
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#D4AF7A] font-medium">
+              Bulk &amp; Event Orders
+            </p>
+            <h2 className="text-3xl font-serif-luxury font-medium text-[#F5ECE2] tracking-tight">
+              Weddings, return gifts &amp; <em className="italic font-normal text-[#D4AF7A]">retail stock.</em>
             </h2>
-            <p className="text-sm text-[#EFE4D4]/85 leading-relaxed">
-              Verified bulk pack pricing starts from ₹50 for Dry Fruit packs, ₹80 for Berry and
-              Lollipop packs, ₹100 for White Chocolate Strips, and ₹600 for 50-piece Coffee
-              celebration packs. Custom ribbons and bespoke message cards available on request.
+            <p className="text-sm text-[#B39F8D] leading-relaxed">
+              {bulkCount > 0
+                ? `Published bulk pack rates are available across ${bulkCount} packs for weddings, festive hampers, and cafés in Visakhapatnam.`
+                : 'Request tailored batch pricing for weddings, corporate hampers, and retail counters in Visakhapatnam.'}{' '}
+              {businessConfig.bulkMinPacks
+                ? `Automatic bulk pricing starts at ${businessConfig.bulkMinPacks} packs.`
+                : 'Minimum quantities and lead times are confirmed directly with our studio.'}
             </p>
           </div>
+
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -102,41 +111,40 @@ const HomeBulkAndStoryBand: React.FC = () => {
                 setActiveTab('bulk');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#C4A477] hover:bg-[#D5B88E] text-[#21130F] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors"
+              className="btn-gold min-h-[46px] px-5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-[0.12em] inline-flex items-center gap-2 cursor-pointer"
             >
-              <span>View Bulk Pricing</span>
+              <span>View bulk rates</span>
               <ArrowRight className="w-4 h-4" />
             </button>
             <a
               href={`${businessConfig.whatsappUrl}?text=${encodeURIComponent(
-                'Hello Choco by Ammu! I would like to enquire about bulk / corporate chocolate packs.'
+                'Hello Choco by Ammu! I would like to enquire about bulk chocolate packs.'
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#382018] hover:bg-[#593829] text-[#FAF5EC] text-xs font-semibold inline-flex items-center gap-2 border border-[#C4A477]/30 transition-colors"
+              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#120C0A] hover:bg-[#241812] text-[#F5ECE2] text-xs font-medium inline-flex items-center gap-2 border border-[rgba(215,189,150,0.2)] transition-colors"
             >
-              <MessageCircle className="w-4 h-4 text-[#C4A477]" />
-              <span>WhatsApp Enquiry</span>
+              <MessageCircle className="w-4 h-4 text-[#D4AF7A]" />
+              <span>WhatsApp enquiry</span>
             </a>
           </div>
         </div>
 
-        {/* Our Story Preview */}
-        <div className="p-8 sm:p-10 rounded-3xl bg-[#FAF5EC] border border-[#C4A477]/50 flex flex-col justify-between gap-6">
+        {/* Maker Story */}
+        <div className="p-7 sm:p-9 rounded-2xl bg-[#17100D] border border-[rgba(215,189,150,0.16)] flex flex-col justify-between gap-6">
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-[#593829] font-semibold">
-              <BookOpen className="w-3.5 h-3.5 text-[#B98459]" />
-              <span>Our Story</span>
-            </div>
-            <h2 className="text-3xl font-serif-luxury font-bold text-[#21130F] tracking-tight">
-              Handcrafted in Small Batches in Visakhapatnam
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#D4AF7A] font-medium">
+              Our Craft
+            </p>
+            <h2 className="text-3xl font-serif-luxury font-medium text-[#F5ECE2] tracking-tight">
+              Tempered in small batches in <em className="italic font-normal text-[#D4AF7A]">Visakhapatnam.</em>
             </h2>
-            <p className="text-sm text-[#382018]/85 leading-relaxed">
-              Every pack from Choco by Ammu is tempered, moulded, and hand-packed with attention to
-              flavour and presentation—ideal for everyday indulgence, birthdays, festive trays, and
-              thoughtful personal gifts.
+            <p className="text-sm text-[#B39F8D] leading-relaxed">
+              Every batch is moulded, chilled, and hand-wrapped to order—without warehouse storage
+              or mass-market shortcuts—so each pack reaches you crisp and fresh.
             </p>
           </div>
+
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
@@ -144,10 +152,10 @@ const HomeBulkAndStoryBand: React.FC = () => {
                 setActiveTab('story');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] text-xs font-semibold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer transition-colors"
+              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#241812] hover:bg-[#2E1F17] border border-[rgba(215,189,150,0.28)] text-[#F5ECE2] text-xs font-semibold uppercase tracking-[0.12em] inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
-              <span>Read Our Story</span>
-              <ArrowRight className="w-4 h-4 text-[#C4A477]" />
+              <span>Read our story</span>
+              <ArrowRight className="w-4 h-4 text-[#D4AF7A]" />
             </button>
             <button
               type="button"
@@ -155,9 +163,9 @@ const HomeBulkAndStoryBand: React.FC = () => {
                 setActiveTab('contact');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="min-h-[46px] px-5 py-2.5 rounded-xl bg-white hover:bg-[#EFE4D4]/70 text-[#21130F] text-xs font-semibold border border-[#C4A477]/55 cursor-pointer transition-colors"
+              className="min-h-[46px] px-5 py-2.5 rounded-xl border border-[rgba(215,189,150,0.18)] hover:border-[rgba(215,189,150,0.38)] text-[#B39F8D] hover:text-[#F5ECE2] text-xs font-medium cursor-pointer transition-colors"
             >
-              <span>Contact Studio</span>
+              Contact studio
             </button>
           </div>
         </div>
@@ -170,6 +178,7 @@ const MainContent: React.FC = () => {
   const {
     activeTab,
     toastMessage,
+    cartCount,
     selectedProductForModal,
     setSelectedProductForModal,
     businessConfig,
@@ -177,41 +186,41 @@ const MainContent: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
 
   const pageVariants = {
-    initial: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 },
+    initial: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 },
     animate: { opacity: 1, y: 0 },
-    exit: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -6 },
+    exit: prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -4 },
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF5EC] text-[#21130F] selection:bg-[#C4A477]/30 selection:text-[#21130F] relative">
+    <div className="min-h-screen flex flex-col bg-[#0D0907] text-[#F5ECE2] selection:bg-[#D4AF7A]/25 selection:text-[#F5ECE2] relative">
       {businessConfig.holidayNotice && (
-        <div className="bg-[#21130F] text-[#FAF5EC] text-center text-xs py-2 px-4 border-b border-[#C4A477]/30">
+        <div className="bg-[#17100D] text-[#D4AF7A] text-center text-xs py-2 px-4 border-b border-[rgba(215,189,150,0.18)]">
           {businessConfig.holidayNotice}
         </div>
       )}
 
       <Navbar />
 
-      <main className="flex-1 pb-24 md:pb-0">
+      <main className={`flex-1 ${cartCount > 0 ? 'pb-24 md:pb-0' : 'pb-0'}`}>
         {businessConfig.featureFlags.maintenanceMode && activeTab !== 'admin' ? (
           <section className="py-20 px-4 text-center max-w-xl mx-auto space-y-4">
-            <p className="text-xs uppercase tracking-[0.2em] text-[#593829] font-semibold">
+            <p className="text-[11px] uppercase tracking-[0.2em] text-[#D4AF7A] font-medium">
               Scheduled Maintenance
             </p>
-            <h1 className="text-3xl font-serif-luxury font-bold text-[#21130F]">
+            <h1 className="text-3xl font-serif-luxury font-medium text-[#F5ECE2]">
               Our Kitchen Storefront Is Temporarily Updating
             </h1>
-            <p className="text-sm text-[#382018]/85 leading-relaxed">
-              Online ordering and browsing are briefly paused while our Visakhapatnam studio completes
-              scheduled updates. You can still reach us directly by phone or WhatsApp at{' '}
-              <strong className="font-mono">{businessConfig.businessPhone}</strong>.
+            <p className="text-sm text-[#B39F8D] leading-relaxed">
+              Online browsing is briefly paused while our Visakhapatnam studio completes scheduled
+              updates. Reach us directly on{' '}
+              <strong className="text-[#F5ECE2] tabular-nums">{businessConfig.businessPhone}</strong>.
             </p>
             <div className="pt-2 flex flex-wrap justify-center gap-3">
               <a
                 href={businessConfig.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-2"
+                className="btn-gold min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-2"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>WhatsApp Studio</span>
@@ -226,7 +235,7 @@ const MainContent: React.FC = () => {
               initial="initial"
               animate="animate"
               exit="exit"
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             >
               {activeTab === 'home' && (
                 <div>
@@ -277,19 +286,20 @@ const MainContent: React.FC = () => {
         />
       )}
 
+      {/* Polite feedback toast positioned cleanly near top-right so it never covers the bottom dock or actions */}
       <AnimatePresence>
         {toastMessage && (
           <motion.div
-            initial={{ opacity: 0, y: 14, scale: 0.96 }}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -10, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             role="status"
             aria-live="polite"
-            className="fixed bottom-24 md:bottom-6 right-4 sm:right-6 z-50 bg-[#21130F] text-[#FAF5EC] px-4 py-3 rounded-xl shadow-xl border border-[#C4A477]/45 flex items-center gap-2.5 text-xs font-medium"
+            className="fixed top-[76px] sm:top-[84px] right-3.5 sm:right-6 z-[60] max-w-[calc(100vw-1.75rem)] sm:max-w-sm bg-[#1E1410] text-[#F5ECE2] px-4 py-3 rounded-xl shadow-[0_14px_36px_rgba(0,0,0,0.75)] border border-[#D4AF7A]/40 flex items-center gap-2.5 text-xs font-medium pointer-events-none"
           >
-            <CheckCircle2 className="w-4 h-4 text-[#C4A477] shrink-0" />
-            <span>{toastMessage}</span>
+            <CheckCircle2 className="w-4 h-4 text-[#D4AF7A] shrink-0" />
+            <span className="truncate">{toastMessage}</span>
           </motion.div>
         )}
       </AnimatePresence>

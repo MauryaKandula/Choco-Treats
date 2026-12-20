@@ -1,90 +1,95 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
+import { computeStartingPackPrice } from '../../utils/cartState.ts';
 
 export const HomeFAQ: React.FC = () => {
-  const { businessConfig } = useApp();
+  const { businessConfig, products } = useApp();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const prefersReducedMotion = useReducedMotion();
+
+  const minPrice = computeStartingPackPrice(products);
+  const deliveryFeeText =
+    businessConfig.localDeliveryFee === null
+      ? 'Delivery charge is confirmed by our studio based on your Visakhapatnam locality; studio pickup is always free.'
+      : businessConfig.localDeliveryFee > 0
+        ? `Local Visakhapatnam delivery is ${businessConfig.currencySymbol}${businessConfig.localDeliveryFee}${
+            businessConfig.freeDeliveryThreshold
+              ? ` (free on orders of ${businessConfig.currencySymbol}${businessConfig.freeDeliveryThreshold} or more)`
+              : ''
+          }, and studio pickup is always free.`
+        : 'Both Visakhapatnam delivery and studio pickup are currently complimentary.';
 
   const faqs = [
     {
-      q: 'What are the verified pack prices across your collection?',
-      a: 'All prices are per specified pack: Berry White Chocolate (Pack of 3) ₹100 regular / ₹80 bulk; Berry Dark Chocolate (Pack of 3) ₹100 regular / ₹80 bulk; Dry Fruit Chocolate (Pack of 4) ₹60 regular / ₹50 bulk; White Chocolate Strips (Pack of 6) ₹120 regular / ₹100 bulk; Plain Chocolate Lollipop (Pack of 5) ₹100 regular / ₹80 bulk; Coffee Chocolate Package (Pack of 10) ₹150 regular (bulk on enquiry); and Coffee Chocolate / Coffee Crunch (Pack of 50) ₹700 regular / ₹600 bulk (enquire to confirm mix).',
+      q: 'How are your chocolate packs priced?',
+      a: `Every price shown in our shop is for the complete pack listed (for example, Pack of 3, Pack of 4, or Pack of 6)${
+        minPrice !== null ? `, starting from ${businessConfig.currencySymbol}${minPrice} per pack` : ''
+      }. Standard foils and printed gift message cards are included at no extra charge.`,
     },
     {
-      q: 'How does bulk pack pricing work?',
+      q: 'How do bulk and event rates work?',
       a: businessConfig.bulkMinPacks
-        ? `Bulk pack pricing applies automatically when you order ${businessConfig.bulkMinPacks} or more eligible packs. You can also submit an event or retailer enquiry on our Bulk Orders page.`
-        : `Bulk pack rates are available for events, cafés, return gifts, and retail stockists. Minimum pack thresholds are confirmed directly with the studio via our Bulk Orders page or WhatsApp (${businessConfig.businessPhone}).`,
+        ? `Bulk pack rates apply automatically at checkout on eligible packs when your bag has ${businessConfig.bulkMinPacks} or more packs. Products without a published bulk rate remain at regular pack pricing or can be quoted via our Bulk Orders page.`
+        : `Published bulk pack rates are shown on our Bulk Orders page for events, cafés, return gifts, and retail stockists. Minimum pack quantities are confirmed directly with our studio on ${businessConfig.businessPhone} before preparation.`,
     },
     {
-      q: 'How do local delivery and studio pickup work in Visakhapatnam?',
-      a: 'Because small-batch handcrafted chocolate is heat-sensitive, we prioritize local delivery within Visakhapatnam and complimentary studio self-pickup. Delivery is free in eligible PIN codes. We confirm the delivery time with you.',
+      q: 'How do delivery and pickup work in Visakhapatnam?',
+      a: `Because small-batch handcrafted chocolate is heat-sensitive, we fulfil locally within Visakhapatnam. ${deliveryFeeText}`,
     },
     {
-      q: 'How should handcrafted chocolates be stored?',
-      a: 'Keep your chocolates in a cool, dry place away from direct sunlight and strong odours. In warm weather, store them in an airtight container in the refrigerator and let them rest sealed at room temperature for 10 minutes before unwrapping.',
+      q: 'How should I store handcrafted chocolates?',
+      a: 'Store in a cool, dry place away from direct sunlight and strong odours. In warm weather, refrigerate in an airtight container and let the sealed pack rest at room temperature for 10 minutes before unwrapping.',
     },
     {
-      q: 'How do I place or track an order?',
-      a: `Add your preferred packs to your bag, optionally attach a personalized gift card note, and place your order directly at checkout. You can track confirmed orders on the Track Order page using your Order Reference and the last 4 digits of your phone number.`,
+      q: 'How do I track my order after placing it?',
+      a: 'Use the Order Reference shown on your confirmation screen together with the last 4 digits of your mobile number on the Track Order page. You can also opt into automated status email updates there.',
     },
   ];
 
   return (
-    <section className="relative py-14 sm:py-20 border-b border-[#C4A477]/30 overflow-hidden">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
-          <div className="flex items-center justify-center gap-2 text-xs uppercase tracking-widest text-[#7D4C35] font-semibold mb-2">
-            <span>Customer & Bulk Guidance</span>
-            <span aria-hidden="true">·</span>
-            <span>Pack Pricing & Care</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-bold font-serif-luxury text-[#21130F] tracking-tight">
-            Frequently Asked Questions
-          </h2>
-          <p className="mt-2 text-sm text-[#382018]/80">
-            Clear answers on verified pack pricing, bulk enquiries, gifting, and local Visakhapatnam
-            delivery.
+    <section className="relative py-14 sm:py-20 border-b border-[rgba(215,189,150,0.14)]">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="mb-8 sm:mb-10">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-[#D4AF7A] font-medium mb-1.5">
+            Essentials
           </p>
+          <h2 className="text-3xl sm:text-4xl font-serif-luxury font-medium text-[#F5ECE2] tracking-tight">
+            Frequently asked <em className="italic font-normal text-[#D4AF7A]">questions.</em>
+          </h2>
         </div>
 
-        <div className="space-y-3">
+        <div className="divide-y divide-[rgba(215,189,150,0.14)] border-y border-[rgba(215,189,150,0.14)]">
           {faqs.map((faq, idx) => {
             const isOpen = openIndex === idx;
             return (
-              <div
-                key={idx}
-                className="soft-surface-card rounded-2xl overflow-hidden transition-colors"
-              >
+              <div key={idx}>
                 <button
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? null : idx)}
-                  className="w-full min-h-[56px] p-4 sm:p-5 text-left flex items-center justify-between gap-4 cursor-pointer focus:outline-hidden touch-press"
+                  className="w-full min-h-[56px] py-4 sm:py-5 text-left flex items-center justify-between gap-4 cursor-pointer"
                   aria-expanded={isOpen}
                 >
-                  <span className="font-serif-luxury font-bold text-base sm:text-lg text-[#21130F] leading-snug">
+                  <span className="font-serif-luxury font-medium text-lg sm:text-xl text-[#F5ECE2] leading-snug">
                     {faq.q}
                   </span>
-                  <div className="w-8 h-8 rounded-full bg-[#FAF5EC] flex items-center justify-center text-[#593829] shrink-0">
-                    <ChevronDown
-                      className={`w-4 h-4 transition-transform duration-250 ${
-                        isOpen ? 'rotate-180 text-[#21130F]' : ''
-                      }`}
-                    />
-                  </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-[#D4AF7A] shrink-0 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
                 <AnimatePresence initial={false}>
                   {isOpen && (
                     <motion.div
-                      initial={{ height: 0, opacity: 0 }}
+                      initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                      exit={prefersReducedMotion ? undefined : { height: 0, opacity: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                       className="overflow-hidden"
                     >
-                      <div className="px-4 sm:px-5 pb-5 pt-2 text-xs sm:text-sm text-[#382018]/85 leading-relaxed border-t border-[#C4A477]/35">
+                      <div className="pb-5 text-sm text-[#B39F8D] leading-relaxed pr-8">
                         {faq.a}
                       </div>
                     </motion.div>

@@ -182,12 +182,30 @@ export interface ChocolateProduct {
   seoDescription?: string;
 }
 
+export type CartReconciliationStatus =
+  | 'available'
+  | 'price_changed'
+  | 'insufficient_stock'
+  | 'sold_out'
+  | 'unavailable';
+
+export interface CartItemReconciliation {
+  status: CartReconciliationStatus;
+  previousPrice?: number;
+  availableStock?: number;
+  message?: string;
+}
+
 export interface CartItem {
   cartItemKey?: string;
+  lineKind?: 'standard' | 'custom_box' | 'custom_variant';
+  giftGroupId?: string;
+  giftGroupLabel?: string;
   product: ChocolateProduct;
   quantity: number;
   selectedWrapper?: string;
   customizationNotes?: string;
+  reconciliation?: CartItemReconciliation;
 }
 
 export interface CustomBoxOrder {

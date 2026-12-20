@@ -1,19 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useApp } from '../../context/AppContext.tsx';
 import { ChocolateCategory, ChocolateProduct } from '../../types/index.ts';
-import {
-  Search,
-  Plus,
-  Minus,
-  Eye,
-  ArrowUpDown,
-  Heart,
-  X,
-  Check,
-  MessageCircle,
-} from 'lucide-react';
+import { Search, ArrowUpDown, X, RefreshCw } from 'lucide-react';
 import { ProductDetailModal } from './ProductDetailModal.tsx';
+import { ProductCard } from './ProductCard.tsx';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'name';
 
@@ -48,35 +39,37 @@ function scoreProductSearch(product: ChocolateProduct, rawQuery: string): number
 export const ShopCatalog: React.FC = () => {
   const {
     products,
-    addToCart,
-    updateQuantity,
-    getProductQuantity,
+    catalogStatus,
+    catalogError,
+    refreshServerData,
     selectedProductForModal,
     setSelectedProductForModal,
     businessConfig,
     setActiveTab,
-    toggleWishlist,
-    isInWishlist,
   } = useApp();
 
   const [selectedCategory, setSelectedCategory] = useState<ChocolateCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
-  const [loadedImages, setLoadedImages] = useState<Record<string, boolean>>({});
   const prefersReducedMotion = useReducedMotion();
 
   const categories: { id: ChocolateCategory; label: string }[] = [
-    { id: 'all', label: 'All Packs' },
+    { id: 'all', label: 'All' },
     { id: 'berries', label: 'Berries' },
     { id: 'nuts', label: 'Dry Fruits' },
-    { id: 'white', label: 'White Chocolate' },
+    { id: 'white', label: 'White' },
     { id: 'lollipops', label: 'Lollipops' },
     { id: 'coffee', label: 'Coffee' },
   ];
 
+  const publishedProducts = useMemo(
+    () => products.filter((p) => p.isActive && p.publishState === 'published'),
+    [products]
+  );
+
   const filteredProducts = useMemo(() => {
     const hasQuery = searchQuery.trim().length > 0;
-    return products
+    return publishedProducts
       .filter((p) => selectedCategory === 'all' || p.category === selectedCategory)
       .map((product) => ({
         product,
@@ -92,49 +85,41 @@ export const ShopCatalog: React.FC = () => {
         return a.product.customerPrice - b.product.customerPrice;
       })
       .map((i) => i.product);
-  }, [products, selectedCategory, searchQuery, sortBy]);
+  }, [publishedProducts, selectedCategory, searchQuery, sortBy]);
 
   return (
-    <div className="py-10 sm:py-16">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 sm:mb-10">
-          <div className="max-w-2xl">
-            <p className="text-xs uppercase tracking-[0.2em] text-[#593829] font-semibold mb-2">
-              Handcrafted in Visakhapatnam · Verified Pack Menu
-            </p>
-            <h1 className="text-3xl sm:text-5xl font-bold font-serif-luxury text-[#21130F] tracking-tight">
-              Shop Artisan Chocolates
+    <div className="pt-4 pb-14 sm:pt-6 sm:pb-20">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
+        {/* Compact Above-the-Fold Header so first card + Add pack sit visible immediately */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3 sm:mb-4">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-2xl sm:text-4xl font-serif-luxury font-medium text-[#F5ECE2] tracking-tight">
+              Shop Chocolates
             </h1>
-            <p className="mt-3 text-sm sm:text-base text-[#382018]/80 leading-relaxed">
-              Choose from our verified chocolate packs below. Looking for event or retail bulk
-              quantities? View our{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('bulk');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="font-semibold text-[#21130F] underline underline-offset-4 cursor-pointer"
-              >
-                Bulk & Corporate Gifting
-              </button>{' '}
-              rate sheet.
-            </p>
+            <span className="text-xs text-[#B39F8D] hidden sm:inline">
+              Whole-pack pricing · Visakhapatnam
+            </span>
           </div>
 
-          {businessConfig.bulkMinPacks && (
-            <div className="px-4 py-3 rounded-xl bg-[#FFFDF9] border border-[#C4A477]/50 text-xs text-[#382018]">
-              Bulk pricing applies automatically on orders of{' '}
-              <strong className="font-mono">{businessConfig.bulkMinPacks}+ packs</strong>.
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('bulk');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="text-xs font-medium text-[#D4AF7A] hover:underline cursor-pointer min-h-[36px] inline-flex items-center"
+          >
+            {businessConfig.bulkMinPacks
+              ? `Bulk rates (${businessConfig.bulkMinPacks}+ packs)`
+              : 'Bulk & event rates'}
+          </button>
         </div>
 
-        {/* Category Filter, Search & Sort Toolbar */}
-        <div className="flex flex-col gap-4 pb-6 mb-8 border-b border-[#C4A477]/35">
-          <div className="overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-            <div className="flex items-center gap-1.5 p-1 bg-[#EFE4D4]/75 rounded-xl min-w-max border border-[#C4A477]/40">
+        {/* Compact Single-Band Category + Search + Sort Toolbar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 pb-4 mb-4 sm:mb-6 border-b border-[rgba(215,189,150,0.14)]">
+          {/* Category Chips with scoped layoutId */}
+          <div className="overflow-x-auto no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
+            <div className="inline-flex items-center gap-1 p-1 bg-[#17100D] rounded-xl border border-[rgba(215,189,150,0.14)] min-w-max">
               {categories.map((cat) => {
                 const isSelected = selectedCategory === cat.id;
                 return (
@@ -143,260 +128,132 @@ export const ShopCatalog: React.FC = () => {
                     type="button"
                     onClick={() => setSelectedCategory(cat.id)}
                     aria-pressed={isSelected}
-                    className={`min-h-[42px] px-4 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                      isSelected
-                        ? 'bg-[#21130F] text-[#FAF5EC]'
-                        : 'text-[#382018] hover:text-[#21130F]'
+                    className={`relative min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      isSelected ? 'text-[#0D0907]' : 'text-[#B39F8D] hover:text-[#F5ECE2]'
                     }`}
                   >
-                    {cat.label}
+                    {isSelected && (
+                      <motion.span
+                        layoutId="shop-category-indicator"
+                        className="absolute inset-0 bg-[#D4AF7A] rounded-lg"
+                        transition={
+                          prefersReducedMotion
+                            ? { duration: 0.01 }
+                            : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                        }
+                      />
+                    )}
+                    <span className="relative z-10">{cat.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-[#593829] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          {/* Search + Sort */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 lg:w-64">
+              <Search className="w-4 h-4 text-[#B39F8D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Search chocolate packs"
-                placeholder="Search berry, dry fruit, strips, lollipop, coffee..."
-                className="w-full pl-10 pr-9 py-2.5 min-h-[46px] text-sm bg-[#FFFDF9] rounded-xl border border-[#C4A477]/55 text-[#21130F] placeholder:text-[#593829]/65"
+                placeholder="Search flavours..."
+                className="w-full pl-9 pr-8 py-2 min-h-[42px] text-xs sm:text-sm bg-[#17100D] rounded-xl border border-[rgba(215,189,150,0.18)] text-[#F5ECE2] placeholder:text-[#B39F8D]/60"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#593829] hover:text-[#21130F] cursor-pointer"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-[#B39F8D] hover:text-[#F5ECE2] cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            <div className="relative flex items-center">
-              <ArrowUpDown className="w-3.5 h-3.5 text-[#593829] absolute left-3.5 pointer-events-none" />
+            <div className="relative shrink-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#B39F8D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
                 aria-label="Sort products"
-                className="w-full sm:w-auto pl-9 pr-8 py-2.5 min-h-[46px] text-xs font-semibold bg-[#FFFDF9] rounded-xl border border-[#C4A477]/55 text-[#21130F] cursor-pointer"
+                className="pl-8 pr-6 py-2 min-h-[42px] text-xs font-medium bg-[#17100D] rounded-xl border border-[rgba(215,189,150,0.18)] text-[#F5ECE2] cursor-pointer"
               >
-                <option value="featured">Sort: Featured</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-                <option value="name">Name: A to Z</option>
+                <option value="featured">Featured</option>
+                <option value="price-asc">Price: Low</option>
+                <option value="price-desc">Price: High</option>
+                <option value="name">Name: A–Z</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* Product Grid */}
-        {filteredProducts.length === 0 ? (
-          <div className="text-center py-16 bg-[#FFFDF9] rounded-2xl border border-[#C4A477]/40 p-8">
-            <p className="text-xl font-serif-luxury font-bold text-[#21130F] mb-2">
-              No chocolate packs matched “{searchQuery.trim()}”
-            </p>
-            <p className="text-xs text-[#593829] mb-5">
-              Try searching for Berry, Dry Fruit, White Chocolate Strips, Lollipop, or Coffee.
-            </p>
+        {/* Quiet Live Connection Retry Notice if offline */}
+        {catalogStatus === 'error' && catalogError && (
+          <div className="mb-5 px-4 py-3 rounded-xl bg-[#1E1410] border border-[rgba(215,189,150,0.24)] flex flex-wrap items-center justify-between gap-3 text-xs text-[#B39F8D]">
+            <span>{catalogError}</span>
             <button
               type="button"
-              onClick={() => {
-                setSelectedCategory('all');
-                setSearchQuery('');
-                setSortBy('featured');
-              }}
-              className="min-h-[44px] px-5 py-2.5 bg-[#21130F] text-[#FAF5EC] rounded-xl text-xs font-semibold cursor-pointer"
+              onClick={() => refreshServerData()}
+              className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[rgba(215,189,150,0.3)] text-[#D4AF7A] hover:bg-[#241812] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              Reset Filters
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
             </button>
           </div>
+        )}
+
+        {/* Loading Skeleton */}
+        {catalogStatus === 'loading' && publishedProducts.length === 0 ? (
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="rounded-2xl bg-[#17100D] border border-[rgba(215,189,150,0.12)] overflow-hidden"
+              >
+                <div className="aspect-[4/3] bg-[#1E1410] animate-pulse" />
+                <div className="p-4 space-y-2.5">
+                  <div className="h-4 w-3/4 bg-[#241812] rounded animate-pulse" />
+                  <div className="h-3 w-1/2 bg-[#241812] rounded animate-pulse" />
+                  <div className="h-11 w-full bg-[#241812] rounded-xl animate-pulse" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredProducts.length === 0 ? (
+          <div className="text-center py-14 bg-[#17100D] rounded-2xl border border-[rgba(215,189,150,0.14)] p-6">
+            <p className="text-xl font-serif-luxury font-medium text-[#F5ECE2] mb-2">
+              {publishedProducts.length === 0
+                ? 'Our chocolate menu is currently refreshing.'
+                : `No packs matched “${searchQuery.trim() || selectedCategory}”`}
+            </p>
+            <p className="text-xs text-[#B39F8D] mb-5">
+              {publishedProducts.length === 0
+                ? 'Please check back shortly or message our studio directly.'
+                : 'Try searching for Berry, Dry Fruit, Strips, Lollipop, or Coffee.'}
+            </p>
+            {publishedProducts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('all');
+                  setSearchQuery('');
+                  setSortBy('featured');
+                }}
+                className="btn-gold min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            <AnimatePresence mode="popLayout">
-              {filteredProducts.map((product) => {
-                const isImgLoaded = loadedImages[product.id];
-                const isEnquiryOnly =
-                  !product.priceConfirmed || product.requiresClarification || product.customerPrice <= 0;
-                const isOutOfStock = product.stockQuantity <= 0;
-                const isSaved = isInWishlist(product.id);
-                const qtyInCart = getProductQuantity(product.id);
-
-                return (
-                  <motion.article
-                    layout={!prefersReducedMotion}
-                    key={product.id}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.98 }}
-                    transition={{ duration: 0.22 }}
-                    className="group flex flex-col bg-[#FFFDF9] rounded-2xl border border-[#C4A477]/40 overflow-hidden transition-shadow duration-300 hover:shadow-lg"
-                  >
-                    <div
-                      className="relative aspect-[4/3] w-full bg-[#EFE4D4] overflow-hidden cursor-pointer"
-                      onClick={() => setSelectedProductForModal(product)}
-                    >
-                      {!isImgLoaded && (
-                        <div className="absolute inset-0 bg-[#EFE4D4] animate-pulse" aria-hidden="true" />
-                      )}
-                      <img
-                        src={product.image}
-                        alt={product.imageAlt}
-                        width={800}
-                        height={600}
-                        decoding="async"
-                        loading="lazy"
-                        onLoad={() => setLoadedImages((prev) => ({ ...prev, [product.id]: true }))}
-                        className={`w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-103 ${
-                          isImgLoaded ? 'opacity-100' : 'opacity-0'
-                        }`}
-                      />
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleWishlist(product.id);
-                        }}
-                        aria-pressed={isSaved}
-                        aria-label={isSaved ? `Remove ${product.name}` : `Save ${product.name}`}
-                        className={`absolute top-3 right-3 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full shadow-xs cursor-pointer ${
-                          isSaved
-                            ? 'bg-[#21130F] text-[#C4A477]'
-                            : 'bg-[#FAF5EC]/95 text-[#382018] hover:bg-white'
-                        }`}
-                      >
-                        <Heart className={`w-4 h-4 ${isSaved ? 'fill-[#C4A477]' : ''}`} />
-                      </button>
-
-                      {qtyInCart > 0 && (
-                        <div className="absolute bottom-3 left-3 bg-[#21130F]/92 text-[#FAF5EC] text-[11px] font-semibold font-mono px-2.5 py-1 rounded-md flex items-center gap-1 tabular-nums">
-                          <Check className="w-3.5 h-3.5 text-[#C4A477]" />
-                          <span>{qtyInCart} in Bag</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="p-5 sm:p-6 flex flex-col flex-1">
-                      <div className="flex items-center justify-between gap-2 text-xs text-[#593829] font-medium mb-1.5">
-                        <span>{product.packLabel}</span>
-                        <span
-                          className={
-                            isOutOfStock
-                              ? 'text-rose-800 font-semibold'
-                              : isEnquiryOnly
-                              ? 'text-[#593829]'
-                              : 'text-emerald-800'
-                          }
-                        >
-                          {isOutOfStock
-                            ? 'Out of stock'
-                            : isEnquiryOnly
-                            ? 'Flavour mix TBC · Enquire'
-                            : `${product.stockQuantity} packs ready`}
-                        </span>
-                      </div>
-
-                      <h2
-                        onClick={() => setSelectedProductForModal(product)}
-                        className="text-xl sm:text-2xl font-bold font-serif-luxury text-[#21130F] group-hover:text-[#593829] transition-colors leading-snug cursor-pointer"
-                      >
-                        {product.name}
-                      </h2>
-
-                      <p className="mt-2 text-sm text-[#382018]/80 line-clamp-2 leading-relaxed flex-1">
-                        {product.shortDescription}
-                      </p>
-
-                      {product.clarificationNote && (
-                        <p className="mt-2.5 text-[11px] text-[#593829] bg-[#FAF5EC] border border-[#C4A477]/45 rounded-lg p-2.5 leading-relaxed">
-                          {product.clarificationNote}
-                        </p>
-                      )}
-
-                      <div className="mt-5 pt-4 border-t border-[#C4A477]/35 flex items-center justify-between gap-3">
-                        <div>
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-xl font-bold font-mono text-[#21130F] tabular-nums">
-                              {businessConfig.currencySymbol}
-                              {product.customerPrice}
-                            </span>
-                            <span className="text-xs text-[#593829]">/ {product.packLabel}</span>
-                          </div>
-                          <p className="text-[11px] text-[#593829] font-mono tabular-nums mt-0.5">
-                            {typeof product.bulkRetailPrice === 'number' && !product.bulkPriceUnspecified
-                              ? `Bulk: ₹${product.bulkRetailPrice}`
-                              : 'Bulk: Enquire'}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedProductForModal(product)}
-                            aria-label={`View details for ${product.name}`}
-                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[#C4A477]/50 text-[#382018] hover:bg-[#EFE4D4]/60 cursor-pointer"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-
-                          {isEnquiryOnly || isOutOfStock ? (
-                            <a
-                              href={`${businessConfig.whatsappUrl}?text=${encodeURIComponent(
-                                `Hello Choco by Ammu! I'd like to enquire about "${product.name}" (${product.packLabel}).`
-                              )}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] text-xs font-semibold rounded-xl"
-                            >
-                              <MessageCircle className="w-3.5 h-3.5 text-[#C4A477]" />
-                              <span>Enquire</span>
-                            </a>
-                          ) : qtyInCart > 0 ? (
-                            <div className="flex items-center border border-[#21130F] rounded-xl bg-white overflow-hidden">
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(product.id, qtyInCart - 1)}
-                                className="min-h-[44px] min-w-[38px] flex items-center justify-center text-[#21130F] hover:bg-[#EFE4D4] cursor-pointer"
-                                aria-label={`Decrease ${product.name}`}
-                              >
-                                <Minus className="w-3.5 h-3.5" />
-                              </button>
-                              <span className="px-2 text-sm font-bold font-mono text-[#21130F] tabular-nums">
-                                {qtyInCart}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => addToCart(product, 1)}
-                                className="min-h-[44px] min-w-[38px] flex items-center justify-center bg-[#21130F] text-[#FAF5EC] hover:bg-[#382018] cursor-pointer"
-                                aria-label={`Increase ${product.name}`}
-                              >
-                                <Plus className="w-3.5 h-3.5 text-[#C4A477]" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => addToCart(product, 1)}
-                              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] text-xs font-semibold rounded-xl cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5 text-[#C4A477]" />
-                              <span>Add Pack</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </AnimatePresence>
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
+            {filteredProducts.map((product, index) => (
+              <ProductCard key={product.id} product={product} priority={index < 4} />
+            ))}
           </div>
         )}
       </div>

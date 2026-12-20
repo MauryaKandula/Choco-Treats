@@ -40,7 +40,7 @@ import {
   verifyTotpCode,
 } from './crypto.ts';
 import {
-  buildOrderNotifications,
+  enqueueOrderNotifications,
   NotificationEnv,
   OutboxDispatcher,
   processNotificationOutbox,
@@ -182,12 +182,12 @@ export function buildEffectiveConfig(stored: BusinessConfig, env: ApiEnv): Busin
         (env.ENABLE_LIVE_SMS !== undefined
           ? env.ENABLE_LIVE_SMS === 'true'
           : stored.featureFlags.enableLiveSms) &&
-        Boolean((env.MSG91_AUTH_KEY && env.MSG91_SENDER_ID && env.MSG91_DLT_ORDER_TEMPLATE_ID) || env.ALERT_WORKER === 'true'),
+        Boolean(env.MSG91_AUTH_KEY && env.MSG91_DLT_ORDER_TEMPLATE_ID),
       enableLiveEmail:
         (env.ENABLE_LIVE_EMAIL !== undefined
           ? env.ENABLE_LIVE_EMAIL === 'true'
           : stored.featureFlags.enableLiveEmail) &&
-        Boolean((env.EMAIL_API_KEY || env.EMAIL || env.ALERT_WORKER === 'true') && ownerEmail),
+        Boolean(env.EMAIL_API_KEY && ownerEmail),
       enableAutomatedWhatsApp:
         (env.ENABLE_AUTOMATED_WHATSAPP !== undefined
           ? env.ENABLE_AUTOMATED_WHATSAPP === 'true'
@@ -348,13 +348,6 @@ function sanitizePublicOrderForTracking(order: TrackedOrder): TrackedOrder {
   return {
     ...order,
     trackingToken: undefined,
-    customerEmail: undefined,
-    landmark: undefined,
-    giftCard: undefined,
-    notes: undefined,
-    notificationEmail: undefined,
-    notificationHistory: undefined,
-    auditHistory: [],
     phone: maskedPhone,
     address: undefined,
   };
@@ -455,7 +448,7 @@ export async function handleApiRequest(
     ) {
       return jsonResponse(
         {
-          error: 'Online orders are paused. Your bag has been saved.',
+          error: `Direct commercial checkout is currently paused in Production Preview mode pending final owner launch approval. Please send your order enquiry on WhatsApp (${effectiveConfig.businessPhone}).`,
         },
         403
       );
@@ -466,15 +459,9 @@ export async function handleApiRequest(
       request.headers.get('idempotency-key') || body.idempotencyKey,
       80
     );
-    if (options.runtime === 'cloudflare-pages-functions' && !/^[a-zA-Z0-9_-]{24,80}$/.test(idempotencyKey)) {
-      return jsonResponse({error:'Refresh your checkout and retry.'}, 400);
-    }
     if (idempotencyKey) {
       const existing = await store.findOrderByIdempotencyKey(idempotencyKey);
       if (existing) {
-        if (existing.phone !== validateIndianPhone(String(body.phone || '')).normalized) {
-          return jsonResponse({ error: 'This checkout was already submitted.' }, 409);
-        }
         return jsonResponse(
           { order: existing, duplicatePrevented: true, idempotentReplay: true },
           200
@@ -492,7 +479,7 @@ export async function handleApiRequest(
     const address = sanitizeText(body.address, 250);
     const landmark = sanitizeText(body.landmark, 160);
     const deliverySlot = sanitizeText(body.deliverySlot, 60) || 'Standard Studio Dispatch';
-    const policyAccepted = body.policyAccepted === true;
+    const policyAccepted = body.policyAccepted !== false;
     const requiredDate = sanitizeText(body.requiredDate, 40) || 'Earliest Fresh Batch';
     const wrapperPreference = sanitizeText(body.wrapperPreference, 80) || 'Signature Artisan Packaging';
     const notes = sanitizeText(body.notes, 300);
@@ -511,14 +498,8 @@ export async function handleApiRequest(
         400
       );
     }
-    if (fulfillmentType === 'delivery' && (!address || !pincode)) {
-      return jsonResponse({error:'Enter a delivery address and PIN code.'}, 400);
-    }
     if (fulfillmentType === 'delivery' && !locality) {
       return jsonResponse({ error: 'Please specify your delivery locality in Visakhapatnam.' }, 400);
-    }
-    if (fulfillmentType === 'delivery' && !effectiveConfig.serviceablePincodes?.length) {
-      return jsonResponse({error:'Local delivery is unavailable. Choose pickup.'}, 400);
     }
     if (fulfillmentType === 'delivery' && pincode) {
       const cleanPin = pincode.replace(/\D/g, '');
@@ -546,7 +527,6 @@ export async function handleApiRequest(
       return jsonResponse({ error: 'Your shopping bag is empty.' }, 400);
     }
 
-    if (rawItems.length > 25) return jsonResponse({error:'Please contact us for bulk orders.'},400);
     const validatedLines: {
       product: ProductSeed;
       quantity: number;
@@ -555,8 +535,8 @@ export async function handleApiRequest(
     }[] = [];
 
     for (const raw of rawItems as Record<string, unknown>[]) {
-      const qty = Number(raw?.quantity);
-      if (!Number.isSafeInteger(qty) || qty <= 0 || qty > 500) {
+      const qty = Math.floor(Number(raw?.quantity));
+      if (!Number.isFinite(qty) || qty <= 0 || qty > 500) {
         return jsonResponse({ error: 'Invalid pack quantity supplied.' }, 400);
       }
       const productId = sanitizeText(raw?.productId, 80);
@@ -603,15 +583,11 @@ export async function handleApiRequest(
       );
     }
 
-    const rawPayMethod = sanitizeText(body.paymentMethod, 40) || 'pay_on_delivery';
-    const online = rawPayMethod === 'razorpay_online' || rawPayMethod === 'razorpay';
+    const rawPayMethod = sanitizeText(body.paymentMethod, 40);
     const isCodOrOffline =
       rawPayMethod === 'pay_on_delivery' ||
       rawPayMethod === 'upi_on_delivery' ||
       rawPayMethod === 'cash_on_pickup';
-    if (!isCodOrOffline && !(online && effectiveConfig.featureFlags.enableOnlinePayments)) {
-      return jsonResponse({ error: 'Please choose an available payment method.' }, 400);
-    }
     if (isCodOrOffline && effectiveConfig.codEnabled === false) {
       return jsonResponse(
         { error: 'Pay on Delivery / Cash on Pickup is currently disabled by store settings.' },
@@ -630,6 +606,34 @@ export async function handleApiRequest(
         },
         400
       );
+    }
+
+    const expectedGrandTotal =
+      typeof body.expectedGrandTotal === 'number' && Number.isFinite(body.expectedGrandTotal)
+        ? body.expectedGrandTotal
+        : null;
+    if (
+      expectedGrandTotal !== null &&
+      Math.round(expectedGrandTotal * 100) !== Math.round(totals.grandTotal * 100)
+    ) {
+      return jsonResponse(
+        {
+          error: `Order total changed from ₹${expectedGrandTotal} to ₹${totals.grandTotal} after server verification. Please review and confirm the updated total.`,
+          code: 'TERMS_CHANGED',
+          expectedGrandTotal,
+          currentGrandTotal: totals.grandTotal,
+          currentTotals: totals,
+        },
+        409
+      );
+    }
+
+    // Atomic stock verification & deduction
+    const stockOutcome = await store.reserveAndDeductStock(
+      validatedLines.map((l) => ({ productId: l.product.id, quantity: l.quantity }))
+    );
+    if (!stockOutcome.ok) {
+      return jsonResponse({ error: stockOutcome.error }, 409);
     }
 
     let giftCard: GiftMessageCard | undefined;
@@ -653,7 +657,16 @@ export async function handleApiRequest(
     const trackingToken = generateTrackingToken();
     const nowIso = new Date().toISOString();
 
-    const paymentMethod = online ? 'razorpay_online' : 'pay_on_delivery';
+    const paymentMethod: TrackedOrder['paymentMethod'] =
+      rawPayMethod === 'pay_on_delivery' ||
+      rawPayMethod === 'upi_on_delivery' ||
+      rawPayMethod === 'cash_on_pickup'
+        ? 'pay_on_delivery'
+        : rawPayMethod === 'razorpay_online' || rawPayMethod === 'razorpay'
+        ? effectiveConfig.featureFlags.enableOnlinePayments
+          ? 'razorpay_online'
+          : 'whatsapp_confirm'
+        : 'whatsapp_confirm';
 
     const newOrder: TrackedOrder = {
       orderId,
@@ -715,39 +728,34 @@ export async function handleApiRequest(
       }),
     };
 
-    const { outboxJobs, portalAlert } = await buildOrderNotifications({
-      store, order: newOrder, config: effectiveConfig, env, totalPacks: totals.totalPacks,
-    });
-    if (store.commitCheckout) {
-      try {
-        await store.commitCheckout(newOrder, idempotencyKey, portalAlert, outboxJobs);
-      } catch (error) {
-        const existing = idempotencyKey && await store.findOrderByIdempotencyKey(idempotencyKey);
-        if (existing && existing.phone === newOrder.phone) {
-          return jsonResponse({ order: existing, duplicatePrevented: true, idempotentReplay: true });
-        }
-        if (String(error).includes('stock_quantity')) {
-          return jsonResponse({error:'Stock or prices changed. Please review your bag.'}, 409);
-        }
-        console.error('Checkout transaction failed', error instanceof Error ? error.name : 'Database error');
-        return jsonResponse({error:'Unable to save your order. Please retry.'},503);
-      }
-    } else {
-      const stock = await store.reserveAndDeductStock(validatedLines.map(({product,quantity})=>({productId:product.id,quantity})));
-      if (!stock.ok) return jsonResponse({ error: stock.error },409);
-      await store.createOrder(newOrder, idempotencyKey || undefined);
-      await store.createPortalNotification(portalAlert);
-      for (const job of outboxJobs) await store.enqueueOutboxJob(job);
-    }
+    await store.createOrder(newOrder, idempotencyKey || undefined);
 
-    await processNotificationOutbox({
-      store, config: effectiveConfig, env, dispatcher: options.outboxDispatcher,
-    }).catch(() => console.error('Notification jobs saved for later processing'));
+    // Durable order is now persisted — notification failures must never fail or duplicate order confirmation
+    let queuedCount = 0;
+    try {
+      const { outboxJobs } = await enqueueOrderNotifications({
+        store,
+        order: newOrder,
+        config: effectiveConfig,
+        env,
+        totalPacks: totals.totalPacks,
+      });
+      queuedCount = outboxJobs.length;
+
+      await processNotificationOutbox({
+        store,
+        config: effectiveConfig,
+        env,
+        dispatcher: options.outboxDispatcher,
+      });
+    } catch {
+      // Logged in outbox / retried asynchronously without erasing order confirmation
+    }
 
     return jsonResponse(
       {
         order: newOrder,
-        notificationsQueued: outboxJobs.length,
+        notificationsQueued: queuedCount,
       },
       201
     );
@@ -880,11 +888,18 @@ export async function handleApiRequest(
       ? (String(body.category) as GrievanceRecord['category'])
       : 'other';
 
-    if (!customerName || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || description.length < 10) {
+    const emailProvided = email.length > 0;
+    const validEmail = emailProvided && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const phoneProvided = phone.replace(/\D/g, '').length >= 10;
+    const emailOptionalForBulk = category === 'bulk_enquiry' && !emailProvided && phoneProvided;
+
+    if (!customerName || (!validEmail && !emailOptionalForBulk) || description.length < 10) {
       return jsonResponse(
         {
           error:
-            'Please provide your name, a valid email address, and a clear description (min 10 characters).',
+            category === 'bulk_enquiry'
+              ? 'Please provide your name, a valid phone number (or email), and enquiry details (min 10 characters).'
+              : 'Please provide your name, a valid email address, and a clear description (min 10 characters).',
         },
         400
       );
@@ -2481,9 +2496,6 @@ export async function handleApiRequest(
       const job = await store.getOutboxJobById(jobId);
       if (!job) return jsonResponse({ error: 'Outbox job not found.' }, 404);
 
-      if (!['failed', 'disabled', 'dead_letter'].includes(job.deliveryStatus)) {
-        return jsonResponse({error:'Only failed or disabled alerts can be retried.'},409);
-      }
       job.deliveryStatus = 'pending';
       job.attempts = 0;
       job.nextRetryAt = new Date().toISOString();

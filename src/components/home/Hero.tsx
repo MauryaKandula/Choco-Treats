@@ -1,120 +1,182 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useApp } from '../../context/AppContext.tsx';
-import { ArrowRight, Gift, Phone, MessageCircle } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { PRODUCT_IMAGES } from '../../data/chocolates.ts';
+import { computeStartingPackPrice } from '../../utils/cartState.ts';
+import { OfficialLogoImage } from '../brand/Logo.tsx';
+
+const HERO_SEEN_SESSION_KEY = 'cba_hero_entrance_seen';
 
 export const Hero: React.FC = () => {
-  const { setActiveTab, businessConfig } = useApp();
+  const { setActiveTab, products, businessConfig } = useApp();
+  const prefersReducedMotion = useReducedMotion();
+
+  const [skipEntrance] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(HERO_SEEN_SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(HERO_SEEN_SESSION_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const minPackPrice = computeStartingPackPrice(products);
+  const shouldAnimate = !prefersReducedMotion && !skipEntrance;
+
+  const reveal = (delay: number) =>
+    shouldAnimate
+      ? {
+          initial: { opacity: 0, y: 18 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.42, delay, ease: [0.16, 1, 0.3, 1] as const },
+        }
+      : { initial: false };
 
   return (
-    <section className="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24 border-b border-[#C4A477]/35">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
-          {/* Left Column: Refined Editorial Typography & 2 Primary CTAs */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-6 flex flex-col items-start text-left"
-          >
-            <p className="text-xs uppercase tracking-[0.2em] text-[#593829] font-semibold mb-4">
-              Visakhapatnam · Small-Batch Artisan Chocolates
-            </p>
+    <section className="relative -mt-[68px] sm:-mt-[76px] border-b border-[rgba(215,189,150,0.14)] overflow-hidden bg-[#0D0907]">
+      {/* Full-bleed editorial photograph canvas */}
+      <div className="relative min-h-[78svh] sm:min-h-[82svh] max-h-[860px] w-full flex items-end sm:items-center pt-24 pb-10 sm:py-24">
+        {/* Background chocolate photography — crisp, tactile, zero distracting parallax */}
+        <div className="absolute inset-0 overflow-hidden bg-[#120B08]">
+          <img
+            src={PRODUCT_IMAGES.hero}
+            alt="Handcrafted Choco by Ammu fluted Dry Fruit chocolates topped with whole almonds, cashews, and raisins"
+            width={1600}
+            height={1100}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+            className="w-full h-full object-cover object-[62%_38%] sm:object-[68%_48%]"
+          />
+          {/* Measured directional scrim behind typography so chocolate stays bright */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#0D0907] via-[#0D0907]/64 to-[#0D0907]/22 sm:bg-gradient-to-r sm:from-[#0D0907]/96 sm:via-[#0D0907]/68 sm:to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="hidden sm:block absolute inset-0 bg-gradient-to-t from-[#0D0907]/72 via-transparent to-[#0D0907]/32"
+          />
+        </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[60px] font-bold tracking-tight text-[#21130F] font-serif-luxury leading-[1.06] text-balance mb-4">
-              {businessConfig.brandName}
+        {/* Foreground Editorial Lockup with Official Logo */}
+        <div className="relative z-[10] max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          <div className="max-w-2xl">
+            {/* Official Brand Logo to the left of Choco by Ammu heading (stacks gracefully on narrow screens) */}
+            <motion.div
+              {...reveal(0)}
+              className="flex flex-col items-start sm:flex-row sm:items-center gap-3.5 sm:gap-5 mb-5 sm:mb-6"
+            >
+              <OfficialLogoImage
+                alt={`${businessConfig.brandName} official logo`}
+                priority
+                animateEntrance={shouldAnimate}
+                className="h-16 sm:h-[74px] md:h-[84px] lg:h-[92px] w-auto rounded-xl"
+              />
+              <div className="space-y-1">
+                <p className="text-[11px] uppercase tracking-[0.22em] text-[#D4AF7A] font-medium">
+                  Visakhapatnam Small-Batch Studio
+                </p>
+                <p className="font-serif-luxury font-semibold tracking-tight text-[#F5ECE2] text-2xl sm:text-3xl md:text-[34px] leading-none">
+                  {businessConfig.brandName}
+                </p>
+              </div>
+            </motion.div>
+
+            <h1 className="font-serif-luxury font-medium tracking-[-0.02em] text-[#F5ECE2] leading-[1.03] text-[clamp(2.25rem,5.4vw,4.75rem)] text-balance">
+              <span className="block overflow-hidden">
+                <motion.span className="block" {...reveal(0.06)}>
+                  A little luxury
+                </motion.span>
+              </span>
+              <span className="block overflow-hidden">
+                <motion.span
+                  className="block italic font-normal text-[#D4AF7A]"
+                  {...reveal(0.11)}
+                >
+                  in every bite.
+                </motion.span>
+              </span>
             </h1>
 
-            <p className="text-xl sm:text-2xl italic font-serif-luxury text-[#593829] mb-5">
-              “{businessConfig.tagline}”
-            </p>
+            <motion.div
+              {...reveal(0.16)}
+              className="mt-4 sm:mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#F5ECE2]/90"
+            >
+              {minPackPrice !== null && (
+                <>
+                  <span className="font-medium text-[#D4AF7A] tabular-nums">
+                    Packs from ₹{minPackPrice}
+                  </span>
+                  <span aria-hidden="true" className="text-[#B39F8D]/60">
+                    ·
+                  </span>
+                </>
+              )}
+              <span className="text-[#B39F8D]">Fresh in Visakhapatnam · Free pickup</span>
+            </motion.div>
 
-            <p className="text-base sm:text-lg text-[#382018]/85 leading-relaxed max-w-lg mb-8">
-              Handcrafted chocolate packs made fresh to order—from Berry White and Berry Dark to
-              Dry Fruit medallions, White Chocolate Strips, heart lollipops, and aromatic coffee
-              collections.
-            </p>
-
-            {/* Two Clear Primary CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 w-full sm:w-auto">
+            {/* Primary CTA + Quiet Secondary Link */}
+            <motion.div
+              {...reveal(0.21)}
+              className="mt-7 sm:mt-8 flex flex-wrap items-center gap-4 sm:gap-6"
+            >
               <button
                 type="button"
                 onClick={() => {
                   setActiveTab('shop');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
                 }}
-                className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 min-h-[50px] bg-[#21130F] hover:bg-[#382018] text-[#FAF5EC] rounded-xl font-semibold text-sm tracking-wide transition-colors shadow-sm cursor-pointer whitespace-nowrap"
+                className="btn-gold min-h-[48px] px-7 py-3 rounded-xl font-semibold text-xs uppercase tracking-[0.14em] inline-flex items-center gap-2.5 cursor-pointer"
               >
-                <span>Shop Chocolates</span>
-                <ArrowRight className="w-4 h-4 text-[#C4A477]" />
+                <span>Shop chocolates</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => {
                   setActiveTab('customize');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
                 }}
-                className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 min-h-[50px] bg-[#FFFDF9] hover:bg-[#EFE4D4]/70 text-[#21130F] border border-[#C4A477]/65 rounded-xl font-semibold text-sm tracking-wide transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] py-2 text-sm font-medium text-[#F5ECE2] hover:text-[#D4AF7A] border-b border-[rgba(215,189,150,0.38)] hover:border-[#D4AF7A] transition-colors duration-200 cursor-pointer"
               >
-                <Gift className="w-4 h-4 text-[#593829]" />
-                <span>Build a Gift Box</span>
+                Build a gift box
               </button>
-            </div>
+            </motion.div>
+          </div>
+        </div>
+      </div>
 
-            {/* Quiet Verified Contact Strip */}
-            <div className="mt-8 pt-6 border-t border-[#C4A477]/35 w-full max-w-lg flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#593829]">
-              <a
-                href={`tel:${businessConfig.businessPhone.replace(/\s+/g, '')}`}
-                className="inline-flex items-center gap-1.5 font-medium text-[#21130F] hover:underline"
-              >
-                <Phone className="w-3.5 h-3.5 text-[#B98459]" />
-                <span className="font-mono">{businessConfig.businessPhone}</span>
-              </a>
-              <a
-                href={businessConfig.whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 font-medium text-[#21130F] hover:underline"
-              >
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-700" />
-                <span>WhatsApp Desk</span>
-              </a>
-              <span className="text-[#593829]/90">Packs from ₹60</span>
-            </div>
-          </motion.div>
-
-          {/* Right Column: Clean Focal Studio Photograph */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
-            className="lg:col-span-6"
-          >
-            <div className="relative rounded-3xl overflow-hidden bg-[#EFE4D4] border border-[#C4A477]/45 shadow-lg aspect-[4/3]">
-              <img
-                src={PRODUCT_IMAGES.hero}
-                alt="Handcrafted Choco by Ammu fluted Dry Fruit chocolates topped with whole almonds, cashews, and raisins"
-                width={1200}
-                height={900}
-                decoding="async"
-                loading="eager"
-                className="w-full h-full object-cover object-center"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#21130F]/55 via-transparent to-transparent pointer-events-none" />
-              <div className="absolute bottom-5 left-5 right-5 text-[#FAF5EC] flex items-end justify-between gap-4">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.18em] text-[#C4A477] font-semibold">
-                    Signature Small-Batch Craft
-                  </p>
-                  <p className="font-serif-luxury text-xl sm:text-2xl font-bold leading-snug">
-                    Handcrafted Dry Fruit & Berry Packs
-                  </p>
-                </div>
-              </div>
-            </div>
-          </motion.div>
+      {/* Quiet static hairline strip of verified service facts */}
+      <div className="bg-[#120C0A] border-t border-[rgba(215,189,150,0.12)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+          <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[11px] sm:text-xs text-[#B39F8D]">
+            <li className="flex items-center gap-2">
+              <span className="w-1 h-1 rounded-full bg-[#D4AF7A] shrink-0" aria-hidden="true" />
+              <span>Small-batch handcrafted</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="w-1 h-1 rounded-full bg-[#D4AF7A] shrink-0" aria-hidden="true" />
+              <span>Whole-pack INR pricing</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="w-1 h-1 rounded-full bg-[#D4AF7A] shrink-0" aria-hidden="true" />
+              <span>Free Visakhapatnam pickup</span>
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="w-1 h-1 rounded-full bg-[#D4AF7A] shrink-0" aria-hidden="true" />
+              <span>Complimentary gift cards</span>
+            </li>
+          </ul>
         </div>
       </div>
     </section>

@@ -4,79 +4,201 @@
   --font-serif: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 
-  /* Choco by Ammu — Contemporary Artisan Luxury Palette */
-  --color-espresso: #21130F;
-  --color-cocoa: #382018;
-  --color-milk: #593829;
-  --color-ivory: #FAF5EC;
-  --color-vanilla: #FFFDF9;
-  --color-champagne: #C4A477;
-  --color-caramel: #B98459;
-  --color-rose: #D8BBB1;
-  --color-pistachio: #A7AE96;
-  --color-warm-beige: #EFE4D4;
+  /* Choco by Ammu — Dark Chocolate Boutique Tokens */
+  --color-canvas: #0D0907;
+  --color-surface: #17100D;
+  --color-surface-elevated: #1E1410;
+  --color-text-primary: #F5ECE2;
+  --color-text-secondary: #B39F8D;
+  --color-champagne: #D4AF7A;
+  --color-bronze: #C99C76;
+  --color-espresso: #0D0907;
+  --color-cocoa: #1E120C;
+  --color-roast: #2A1810;
+  --color-ivory: #F5ECE2;
+}
+
+:root {
+  color-scheme: dark;
+  --canvas: #0D0907;
+  --surface: #17100D;
+  --surface-elevated: #1E1410;
+  --glass: rgba(26, 17, 13, 0.72);
+  --hairline: rgba(215, 189, 150, 0.14);
+  --hairline-hover: rgba(215, 189, 150, 0.38);
+  --text-primary: #F5ECE2;
+  --text-secondary: #B39F8D;
+  --champagne: #D4AF7A;
+  --bronze: #C99C76;
+
+  /* Explicit z-index layers */
+  --z-bg: 0;
+  --z-grain: 1;
+  --z-content: 10;
+  --z-sticky: 30;
+  --z-scrim: 40;
+  --z-sheet: 50;
+  --z-feedback: 60;
 }
 
 @layer base {
+  html {
+    background-color: var(--canvas);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     font-family: var(--font-sans);
-    background-color: #FAF5EC;
+    background-color: #0D0907;
     background-image:
-      radial-gradient(at 15% 10%, rgba(196, 164, 119, 0.14) 0px, transparent 48%),
-      radial-gradient(at 88% 22%, rgba(185, 132, 89, 0.12) 0px, transparent 52%),
-      radial-gradient(at 48% 68%, rgba(89, 56, 41, 0.05) 0px, transparent 58%);
+      radial-gradient(64% 48% at 14% 6%, rgba(42, 24, 16, 0.45) 0%, transparent 70%),
+      radial-gradient(56% 44% at 88% 18%, rgba(30, 18, 12, 0.55) 0%, transparent 68%),
+      radial-gradient(50% 42% at 50% 82%, rgba(42, 24, 16, 0.28) 0%, transparent 72%);
     background-attachment: fixed;
-    color: #21130F;
-    overflow-x: hidden;
+    color: #F5ECE2;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4, .font-serif-luxury {
     font-family: var(--font-serif);
   }
+
+  /* Native form controls in dark mode */
+  input, select, textarea {
+    color-scheme: dark;
+  }
+
+  option {
+    background-color: #17100D;
+    color: #F5ECE2;
+  }
+
+  /* Keep browser autofill dark instead of harsh white/yellow */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: #F5ECE2;
+    -webkit-box-shadow: 0 0 0px 1000px #120C0A inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
 }
 
-/* Soft painterly smudge accents for editorial sections */
-.smudge-blob-caramel {
-  background: radial-gradient(circle, rgba(196, 164, 119, 0.22) 0%, rgba(185, 132, 89, 0.08) 48%, transparent 74%);
-  filter: blur(44px);
+/* Static subtle editorial grain — <= 2.2% opacity, editorial surfaces only */
+.editorial-grain {
+  position: relative;
+}
+.editorial-grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   pointer-events: none;
+  z-index: var(--z-grain);
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
 }
 
-.smudge-blob-rose {
-  background: radial-gradient(circle, rgba(216, 187, 177, 0.24) 0%, rgba(239, 228, 212, 0.12) 52%, transparent 76%);
-  filter: blur(48px);
-  pointer-events: none;
+/* Frosted smoked glass with opaque fallback */
+.smoked-glass {
+  background-color: #17100D;
+  border: 1px solid rgba(215, 189, 150, 0.16);
+}
+@supports (backdrop-filter: blur(14px)) or (-webkit-backdrop-filter: blur(14px)) {
+  .smoked-glass {
+    background-color: rgba(26, 17, 13, 0.76);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
 }
 
-.smudge-blob-cocoa {
-  background: radial-gradient(circle, rgba(89, 56, 41, 0.12) 0%, rgba(196, 164, 119, 0.06) 50%, transparent 75%);
-  filter: blur(50px);
-  pointer-events: none;
-}
-
+/* Dark boutique surface card */
 .soft-surface-card {
-  background: linear-gradient(145deg, rgba(255, 253, 249, 0.94) 0%, rgba(250, 245, 236, 0.88) 100%);
-  border: 1px solid rgba(196, 164, 119, 0.34);
-  box-shadow: 0 10px 28px -12px rgba(33, 19, 15, 0.08), 0 2px 8px -2px rgba(89, 56, 41, 0.04);
+  background-color: #17100D;
+  border: 1px solid rgba(215, 189, 150, 0.14);
+  box-shadow: 0 18px 42px -22px rgba(0, 0, 0, 0.72);
 }
 
-/* Subtle luxury scrollbar */
+/* Filled champagne gold primary CTA with crisp espresso ink & subtle champagne reflection */
+.btn-gold {
+  position: relative;
+  overflow: hidden;
+  background-color: #D4AF7A;
+  color: #0D0907;
+  border: 1px solid rgba(212, 175, 122, 0.85);
+  transition:
+    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-gold:hover:not(:disabled) {
+  background-color: #DFBD8B;
+}
+
+.btn-gold:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-gold::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 30%,
+      rgba(255, 250, 240, 0.36) 50%,
+      transparent 70%
+    );
+    transform: translateX(-125%);
+    transition: transform 440ms cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+  .btn-gold:hover:not(:disabled)::before {
+    transform: translateX(125%);
+  }
+}
+
+/* Fine gold glint when a pack is added */
+@keyframes goldGlint {
+  0% {
+    box-shadow: 0 0 0 0 rgba(212, 175, 122, 0.44);
+  }
+  100% {
+    box-shadow: 0 0 0 9px rgba(212, 175, 122, 0);
+  }
+}
+
+.animate-gold-glint {
+  animation: goldGlint 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Tabular figures for INR amounts & counters */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dark subtle scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #FAF5EC;
+  background: #0D0907;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C4A477;
+  background: rgba(212, 175, 122, 0.3);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #B98459;
+  background: rgba(212, 175, 122, 0.55);
 }
 
-/* Mobile smooth touch scrolling & utility */
+/* Hide scrollbars on horizontal carousels */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -85,9 +207,29 @@
   scrollbar-width: none;
 }
 
-html {
-  scroll-behavior: smooth;
-  -webkit-tap-highlight-color: transparent;
+button, a, input, select, textarea {
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #D4AF7A;
+  outline-offset: 2px;
+}
+
+.touch-press {
+  transition:
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.touch-press:active {
+  transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -99,21 +241,7 @@ html {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-button, a, input, select, textarea {
-  touch-action: manipulation;
-}
-
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid #593829;
-  outline-offset: 2px;
-}
-
-/* Tactile feedback */
-.touch-press {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), opacity 180ms ease, box-shadow 220ms ease, background-color 220ms ease;
-}
-.touch-press:active {
-  transform: scale(0.97);
+  .btn-gold::before {
+    display: none;
+  }
 }

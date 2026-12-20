@@ -1,0 +1,17 @@
+{
+  "name": "Choco by Ammu",
+  "short_name": "Choco by Ammu",
+  "description": "Small-batch handcrafted artisan chocolates made fresh in Visakhapatnam.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0D0907",
+  "theme_color": "#0D0907",
+  "icons": [
+    {
+      "src": "/assets/aistudio/Logo_a55a2647.png",
+      "sizes": "1536x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

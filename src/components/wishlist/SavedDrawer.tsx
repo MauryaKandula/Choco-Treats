@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useEffect, useRef } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   Heart,
   X,
@@ -11,6 +11,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
+import { isProductPurchasable } from '../../utils/cartState.ts';
 
 export const SavedDrawer: React.FC = () => {
   const {
@@ -26,18 +27,33 @@ export const SavedDrawer: React.FC = () => {
     businessConfig,
   } = useApp();
 
+  const shouldReduceMotion = useReducedMotion();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
+    if (!isWishlistOpen) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const timer = window.setTimeout(() => closeButtonRef.current?.focus(), 40);
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isWishlistOpen) {
+      if (e.key === 'Escape') {
         closeWishlist();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus?.();
+    };
   }, [isWishlistOpen, closeWishlist]);
 
-  const orderableWishlistProducts = wishlistProducts.filter(
-    (product) => product.priceConfirmed && !product.requiresClarification && product.customerPrice > 0
+  const orderableWishlistProducts = wishlistProducts.filter((product) =>
+    isProductPurchasable(product)
   );
 
   const handleAddAllToCart = () => {
@@ -62,31 +78,35 @@ export const SavedDrawer: React.FC = () => {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={closeWishlist}
-            className="fixed inset-0 bg-[#21130F]/55 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
           />
 
-          <div className="fixed inset-y-0 right-0 max-w-full flex pl-8">
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-8">
             <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="w-screen max-w-md bg-[#FAF5EC] text-[#21130F] shadow-2xl border-l border-[#C4A477]/45 flex flex-col justify-between"
+              initial={shouldReduceMotion ? { opacity: 0 } : { x: '100%' }}
+              animate={shouldReduceMotion ? { opacity: 1 } : { x: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { x: '100%' }}
+              transition={
+                shouldReduceMotion
+                  ? { duration: 0.14 }
+                  : { duration: 0.32, ease: [0.16, 1, 0.3, 1] }
+              }
+              className="w-screen max-w-md bg-[#0F0A08] text-[#F5ECE2] shadow-2xl border-l border-[rgba(215,189,150,0.18)] flex flex-col justify-between"
             >
               {/* Header */}
-              <div className="p-5 sm:p-6 border-b border-[#C4A477]/35 bg-[#FFFDF9] flex items-center justify-between">
+              <div className="p-5 sm:p-6 border-b border-[rgba(215,189,150,0.14)] bg-[#140D0A] flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#EFE4D4] border border-[#C4A477]/40 flex items-center justify-center">
-                    <Heart className="w-5 h-5 text-[#885137] fill-[#885137]" />
+                  <div className="w-10 h-10 rounded-xl bg-[#1E1410] border border-[rgba(215,189,150,0.22)] flex items-center justify-center">
+                    <Heart className="w-4 h-4 text-[#D4AF7A] fill-[#D4AF7A]" />
                   </div>
                   <div>
                     <h2
                       id="saved-drawer-title"
-                      className="font-serif-luxury font-bold text-xl text-[#21130F] leading-tight"
+                      className="font-serif-luxury font-medium text-2xl text-[#F5ECE2] leading-tight"
                     >
                       Saved Chocolates
                     </h2>
-                    <p className="text-xs text-[#593829]">
+                    <p className="text-xs text-[#B39F8D] tabular-nums">
                       {wishlistProducts.length}{' '}
                       {wishlistProducts.length === 1 ? 'pack' : 'packs'} saved
                     </p>
@@ -94,10 +114,11 @@ export const SavedDrawer: React.FC = () => {
                 </div>
 
                 <button
+                  ref={closeButtonRef}
                   type="button"
                   onClick={closeWishlist}
                   aria-label="Close saved drawer"
-                  className="min-h-[44px] min-w-[44px] rounded-full border border-[#C4A477]/45 flex items-center justify-center text-[#382018] hover:bg-[#21130F] hover:text-[#FAF5EC] transition-colors cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[rgba(215,189,150,0.18)] flex items-center justify-center text-[#F5ECE2] hover:border-[#D4AF7A] hover:text-[#D4AF7A] transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -107,15 +128,15 @@ export const SavedDrawer: React.FC = () => {
               <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
                 {wishlistProducts.length === 0 ? (
                   <div className="h-full min-h-[300px] flex flex-col items-center justify-center text-center px-4">
-                    <div className="w-14 h-14 rounded-full bg-[#EFE4D4] flex items-center justify-center mb-4">
-                      <Heart className="w-6 h-6 text-[#885137]" />
+                    <div className="w-14 h-14 rounded-2xl bg-[#17100D] border border-[rgba(215,189,150,0.18)] flex items-center justify-center mb-4">
+                      <Heart className="w-6 h-6 text-[#D4AF7A]" />
                     </div>
-                    <h3 className="font-serif-luxury font-bold text-2xl text-[#21130F] mb-2">
-                      No Saved Packs Yet
+                    <h3 className="font-serif-luxury font-medium text-2xl text-[#F5ECE2] mb-2">
+                      No saved packs yet
                     </h3>
-                    <p className="text-sm text-[#382018]/80 max-w-xs mb-6 leading-relaxed">
-                      Tap the heart icon on any {businessConfig.brandName} chocolate pack to save
-                      your favourites for gifting or later checkout.
+                    <p className="text-sm text-[#B39F8D] max-w-xs mb-6 leading-relaxed">
+                      Tap the heart on any {businessConfig.brandName} pack to keep your favourites
+                      close for gifting or checkout.
                     </p>
                     <button
                       type="button"
@@ -124,33 +145,36 @@ export const SavedDrawer: React.FC = () => {
                         setActiveTab('shop');
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-xl bg-[#21130F] text-[#FAF5EC] text-xs uppercase tracking-widest font-semibold hover:bg-[#382018] transition-colors cursor-pointer"
+                      className="btn-gold inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-xl text-xs uppercase tracking-[0.14em] font-semibold cursor-pointer"
                     >
                       <span>Explore Collection</span>
-                      <ArrowRight className="w-4 h-4 text-[#C4A477]" />
+                      <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
                   <>
-                    <div className="flex items-center justify-between text-xs text-[#593829] pb-1">
-                      <span>Verified Pack Pricing</span>
+                    <div className="flex items-center justify-between text-xs text-[#B39F8D] pb-1">
+                      <span>Saved for later</span>
                       <button
                         type="button"
                         onClick={clearWishlist}
-                        className="inline-flex items-center gap-1 text-[#593829] hover:text-[#21130F] underline underline-offset-4 py-1 px-2 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[#B39F8D] hover:text-[#F5ECE2] underline underline-offset-4 py-1 px-2 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        <span>Clear All</span>
+                        <span>Clear all</span>
                       </button>
                     </div>
 
                     {wishlistProducts.map((product) => {
+                      const canBuy = isProductPurchasable(product);
                       const isInquiryOnly =
                         !product.priceConfirmed || product.requiresClarification;
+                      const isSoldOut = !isInquiryOnly && !canBuy;
+
                       return (
                         <div
                           key={product.id}
-                          className="soft-surface-card rounded-2xl p-3.5 flex gap-3.5 items-center"
+                          className="rounded-2xl p-3.5 bg-[#17100D] border border-[rgba(215,189,150,0.14)] flex gap-3.5 items-center"
                         >
                           <button
                             type="button"
@@ -158,7 +182,7 @@ export const SavedDrawer: React.FC = () => {
                               setSelectedProductForModal(product);
                               closeWishlist();
                             }}
-                            className="w-18 h-18 rounded-xl overflow-hidden bg-[#EFE4D4] shrink-0 cursor-pointer"
+                            className="w-18 h-18 rounded-xl overflow-hidden bg-[#120C0A] shrink-0 cursor-pointer border border-[rgba(215,189,150,0.12)]"
                           >
                             <img
                               src={product.image}
@@ -178,34 +202,39 @@ export const SavedDrawer: React.FC = () => {
                                   setSelectedProductForModal(product);
                                   closeWishlist();
                                 }}
-                                className="text-left font-serif-luxury font-bold text-lg text-[#21130F] hover:text-[#593829] truncate cursor-pointer"
+                                className="text-left font-serif-luxury font-medium text-lg text-[#F5ECE2] hover:text-[#D4AF7A] truncate cursor-pointer transition-colors"
                               >
                                 {product.name}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => toggleWishlist(product.id)}
-                                aria-label={`Remove ${product.name}`}
-                                className="p-1.5 text-[#885137] hover:text-[#21130F] cursor-pointer"
+                                aria-label={`Remove ${product.name} from saved`}
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center text-[#D4AF7A] hover:text-[#F5ECE2] cursor-pointer -mr-1 -mt-1"
                               >
-                                <Heart className="w-4 h-4 fill-[#885137]" />
+                                <Heart className="w-4 h-4 fill-[#D4AF7A]" />
                               </button>
                             </div>
 
-                            <p className="text-xs text-[#593829] mb-2">{product.packLabel}</p>
+                            <p className="text-xs text-[#B39F8D] mb-2">{product.packLabel}</p>
 
                             <div className="flex items-center justify-between gap-2">
-                              <div className="text-xs font-mono tabular-nums text-[#21130F]">
-                                <strong>
-                                  {businessConfig.currencySymbol}
-                                  {product.customerPrice}
-                                </strong>
-                                {typeof product.bulkRetailPrice === 'number' ? (
-                                  <span className="text-[#593829] ml-1.5">
-                                    · Bulk ₹{product.bulkRetailPrice}
-                                  </span>
+                              <div className="text-xs tabular-nums text-[#F5ECE2]">
+                                {isInquiryOnly ? (
+                                  <span className="text-[#D4AF7A] font-medium">Quote on enquiry</span>
                                 ) : (
-                                  <span className="text-[#593829] ml-1.5">· Bulk: Enquire</span>
+                                  <>
+                                    <strong className="font-semibold text-[#F5ECE2]">
+                                      {businessConfig.currencySymbol}
+                                      {product.customerPrice}
+                                    </strong>
+                                    {typeof product.bulkRetailPrice === 'number' && (
+                                      <span className="text-[#B39F8D] ml-1.5">
+                                        · Bulk {businessConfig.currencySymbol}
+                                        {product.bulkRetailPrice}
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                               </div>
 
@@ -217,7 +246,7 @@ export const SavedDrawer: React.FC = () => {
                                     closeWishlist();
                                   }}
                                   aria-label={`Inspect ${product.name}`}
-                                  className="min-h-[36px] min-w-[36px] rounded-lg border border-[#C4A477]/50 flex items-center justify-center text-[#382018] hover:bg-[#EFE4D4] cursor-pointer"
+                                  className="min-h-[38px] min-w-[38px] rounded-lg border border-[rgba(215,189,150,0.2)] flex items-center justify-center text-[#B39F8D] hover:text-[#F5ECE2] hover:border-[#D4AF7A] cursor-pointer transition-colors"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                 </button>
@@ -229,19 +258,23 @@ export const SavedDrawer: React.FC = () => {
                                     )}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-lg bg-[#21130F] text-[#FAF5EC] text-[11px] font-semibold"
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[38px] rounded-lg bg-[#1E1410] border border-[rgba(215,189,150,0.26)] text-[#F5ECE2] hover:border-[#D4AF7A] text-[11px] font-medium"
                                   >
-                                    <MessageCircle className="w-3 h-3 text-[#C4A477]" />
+                                    <MessageCircle className="w-3 h-3 text-[#D4AF7A]" />
                                     <span>Enquire</span>
                                   </a>
+                                ) : isSoldOut ? (
+                                  <span className="inline-flex items-center px-2.5 py-1.5 min-h-[38px] rounded-lg bg-[#120C0A] border border-[rgba(215,189,150,0.14)] text-[#B39F8D] text-[11px]">
+                                    Sold out
+                                  </span>
                                 ) : (
                                   <button
                                     type="button"
                                     onClick={() => addToCart(product, 1)}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-lg bg-[#21130F] text-[#FAF5EC] text-[11px] font-semibold hover:bg-[#382018] cursor-pointer"
+                                    className="btn-gold inline-flex items-center gap-1 px-3 py-1.5 min-h-[38px] rounded-lg text-[11px] font-semibold cursor-pointer"
                                   >
-                                    <ShoppingBag className="w-3 h-3 text-[#C4A477]" />
-                                    <span>Add</span>
+                                    <ShoppingBag className="w-3 h-3" />
+                                    <span>Add pack</span>
                                   </button>
                                 )}
                               </div>
@@ -255,15 +288,15 @@ export const SavedDrawer: React.FC = () => {
               </div>
 
               {wishlistProducts.length > 0 && (
-                <div className="p-5 sm:p-6 border-t border-[#C4A477]/35 bg-[#FFFDF9] space-y-2.5">
+                <div className="p-5 sm:p-6 border-t border-[rgba(215,189,150,0.14)] bg-[#140D0A] space-y-2.5">
                   {orderableWishlistProducts.length > 0 && (
                     <button
                       type="button"
                       onClick={handleAddAllToCart}
-                      className="w-full py-3.5 px-5 min-h-[48px] rounded-xl bg-[#21130F] text-[#FAF5EC] font-semibold text-xs uppercase tracking-widest hover:bg-[#382018] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      className="btn-gold w-full py-3.5 px-5 min-h-[48px] rounded-xl font-semibold text-xs uppercase tracking-[0.14em] flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      <ShoppingBag className="w-4 h-4 text-[#C4A477]" />
-                      <span>Add All ({orderableWishlistProducts.length}) to Bag</span>
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>Add all ({orderableWishlistProducts.length}) to bag</span>
                     </button>
                   )}
 
@@ -274,9 +307,9 @@ export const SavedDrawer: React.FC = () => {
                       setActiveTab('customize');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="w-full py-3 px-5 min-h-[44px] rounded-xl border border-[#C4A477]/55 text-[#21130F] font-semibold text-xs uppercase tracking-widest hover:bg-[#EFE4D4]/60 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 px-5 min-h-[44px] rounded-xl border border-[rgba(215,189,150,0.24)] text-[#F5ECE2] font-medium text-xs uppercase tracking-[0.14em] hover:border-[#D4AF7A] hover:text-[#D4AF7A] transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-[#593829]" />
+                    <Sparkles className="w-3.5 h-3.5 text-[#D4AF7A]" />
                     <span>Build a Custom Gift Box</span>
                   </button>
                 </div>

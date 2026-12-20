@@ -20,7 +20,7 @@ import berryWhiteChocolateImg from '../assets/images/berry-white-chocolate.webp'
 import whiteChocolateStripsImg from '../assets/images/white-chocolate-strips.webp';
 import plainChocolateLollipopImg from '../assets/images/plain-chocolate-lollipop.webp';
 
-export const logoSealImg = '/assets/aistudio/IMG-20261108-WA0050_bc5ac010.jpg';
+export const logoSealImg = '/assets/aistudio/Logo_a55a2647.png';
 export {
   heroImg,
   nutsImg,
@@ -50,7 +50,7 @@ export const PRODUCT_IMAGES = {
   berryWhiteChocolate: berryWhiteChocolateImg,
   whiteChocolateStrips: whiteChocolateStripsImg,
   plainChocolateLollipop: plainChocolateLollipopImg,
-  logoWordmarkRef: '/assets/aistudio/IMG-20261108-WA0049_2c66fa76.jpg',
+  logoWordmarkRef: '/assets/aistudio/Logo_a55a2647.png',
   logoSealRef: logoSealImg,
 };
 

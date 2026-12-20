@@ -1041,5 +1041,104 @@ describe('Choco by Ammu Shared API Core (Express & Cloudflare Functions Parity)'
     expect(htmlDoc).toContain('Paid Payment Receipt');
     expect(htmlDoc).toContain('+91 8977927589');
     expect(htmlDoc).not.toContain('8121216789');
+    expect(htmlDoc).not.toContain('GST Tax Invoice');
+
+    const summaryDoc = buildOrderDocumentHtml(refreshedRzp!, 'invoice', DEFAULT_BUSINESS_CONFIG);
+    expect(summaryDoc).toContain('Order Summary');
+    expect(summaryDoc).toContain(`₹${refreshedRzp!.grandTotal}`);
+    expect(summaryDoc).toContain('not a GST tax invoice');
+  });
+
+  it('guards against price drift with 409 TERMS_CHANGED, preserves durable orders if notification dispatch throws, and accepts phone-only bulk enquiries', async () => {
+    const store = new MemoryFileStore();
+    const env = makeEnv({
+      ENABLE_LIVE_EMAIL: 'true',
+      EMAIL_API_KEY: 're_test_key',
+      EMAIL_FROM: 'orders@chocobyammu.com',
+      BUSINESS_OWNER_EMAIL: 'chocobyammu@gmail.com',
+    });
+
+    await store.saveNotificationRecipient({
+      id: 'nrec-throw-test',
+      label: 'Owner Email',
+      channel: 'email',
+      destination: 'chocobyammu@gmail.com',
+      verified: true,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    });
+
+    // 1. Price drift guard: client expects ₹100 while server computes ₹160 -> 409 TERMS_CHANGED
+    const driftRes = await callApi(
+      makeReq('/api/orders', {
+        method: 'POST',
+        body: {
+          customerName: 'Kavya',
+          phone: '9876543210',
+          fulfillmentType: 'pickup',
+          locality: 'MVP Colony',
+          expectedGrandTotal: 100,
+          items: [
+            { productId: 'berry-white-chocolate', quantity: 1 }, // ₹100
+            { productId: 'dry-fruits-chocolate', quantity: 1 }, // ₹60
+          ],
+        },
+      }),
+      store,
+      env
+    );
+    expect(driftRes.status).toBe(409);
+    const driftData = await driftRes.json();
+    expect(driftData.code).toBe('TERMS_CHANGED');
+    expect(driftData.expectedGrandTotal).toBe(100);
+    expect(driftData.currentGrandTotal).toBe(160);
+
+    // 2. Notification dispatcher throws unexpectedly -> order STILL returns 201 and is durable
+    const throwingDispatcher = async () => {
+      throw new Error('Simulated provider crash');
+    };
+    const durableRes = await callApi(
+      makeReq('/api/orders', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': 'idem-notif-resilient' },
+        body: {
+          customerName: 'Kavya',
+          phone: '9876543210',
+          fulfillmentType: 'pickup',
+          locality: 'MVP Colony',
+          expectedGrandTotal: 160,
+          items: [
+            { productId: 'berry-white-chocolate', quantity: 1 },
+            { productId: 'dry-fruits-chocolate', quantity: 1 },
+          ],
+        },
+      }),
+      store,
+      env,
+      { outboxDispatcher: throwingDispatcher }
+    );
+    expect(durableRes.status).toBe(201);
+    const durableData = await durableRes.json();
+    expect(durableData.order.grandTotal).toBe(160);
+    expect(await store.getOrderById(durableData.order.orderId)).toBeTruthy();
+
+    // 3. Bulk enquiry succeeds with valid Indian mobile number and no email
+    const bulkRes = await callApi(
+      makeReq('/api/grievances', {
+        method: 'POST',
+        body: {
+          customerName: 'Suresh',
+          phone: '9876543210',
+          email: '',
+          category: 'bulk_enquiry',
+          description: 'Need 40 packs of Berry White and Dry Fruit chocolates for wedding favours.',
+        },
+      }),
+      store,
+      env
+    );
+    expect(bulkRes.status).toBe(201);
+    const bulkData = await bulkRes.json();
+    expect(bulkData.grievance.ticketId).toMatch(/^GRV-/);
   });
 });
