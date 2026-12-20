@@ -40,7 +40,7 @@ import {
   verifyTotpCode,
 } from './crypto.ts';
 import {
-  enqueueOrderNotifications,
+  buildOrderNotifications,
   NotificationEnv,
   OutboxDispatcher,
   processNotificationOutbox,
@@ -187,7 +187,7 @@ export function buildEffectiveConfig(stored: BusinessConfig, env: ApiEnv): Busin
         (env.ENABLE_LIVE_EMAIL !== undefined
           ? env.ENABLE_LIVE_EMAIL === 'true'
           : stored.featureFlags.enableLiveEmail) &&
-        Boolean(env.EMAIL_API_KEY && ownerEmail),
+        Boolean((env.EMAIL_API_KEY || env.EMAIL) && ownerEmail),
       enableAutomatedWhatsApp:
         (env.ENABLE_AUTOMATED_WHATSAPP !== undefined
           ? env.ENABLE_AUTOMATED_WHATSAPP === 'true'
@@ -628,14 +628,6 @@ export async function handleApiRequest(
       );
     }
 
-    // Atomic stock verification & deduction
-    const stockOutcome = await store.reserveAndDeductStock(
-      validatedLines.map((l) => ({ productId: l.product.id, quantity: l.quantity }))
-    );
-    if (!stockOutcome.ok) {
-      return jsonResponse({ error: stockOutcome.error }, 409);
-    }
-
     let giftCard: GiftMessageCard | undefined;
     const rawGift = body.giftCard as Record<string, unknown> | undefined;
     if (rawGift && rawGift.enabled) {
@@ -728,34 +720,64 @@ export async function handleApiRequest(
       }),
     };
 
-    await store.createOrder(newOrder, idempotencyKey || undefined);
+    const { outboxJobs, portalAlert } = await buildOrderNotifications({
+      store,
+      order: newOrder,
+      config: effectiveConfig,
+      env,
+      totalPacks: totals.totalPacks,
+    });
 
-    // Durable order is now persisted — notification failures must never fail or duplicate order confirmation
-    let queuedCount = 0;
-    try {
-      const { outboxJobs } = await enqueueOrderNotifications({
-        store,
-        order: newOrder,
-        config: effectiveConfig,
-        env,
-        totalPacks: totals.totalPacks,
-      });
-      queuedCount = outboxJobs.length;
+    if (store.commitCheckout) {
+      try {
+        await store.commitCheckout(newOrder, idempotencyKey || orderId, portalAlert, outboxJobs);
+      } catch (error) {
+        const existing = idempotencyKey && await store.findOrderByIdempotencyKey(idempotencyKey);
+        if (existing && existing.phone === newOrder.phone) {
+          return jsonResponse({
+            order: existing,
+            duplicatePrevented: true,
+            idempotentReplay: true,
+          });
+        }
+        if (String(error).includes('stock_quantity')) {
+          return jsonResponse({ error: 'Stock or prices changed. Please review your bag.' }, 409);
+        }
+        console.error(
+          'Checkout transaction failed',
+          error instanceof Error ? error.name : 'Database error'
+        );
+        return jsonResponse({ error: 'Unable to save your order. Please retry.' }, 503);
+      }
+    } else {
+      const stockOutcome = await store.reserveAndDeductStock(
+        validatedLines.map((line) => ({
+          productId: line.product.id,
+          quantity: line.quantity,
+        }))
+      );
+      if (!stockOutcome.ok) {
+        return jsonResponse({ error: stockOutcome.error }, 409);
+      }
 
-      await processNotificationOutbox({
-        store,
-        config: effectiveConfig,
-        env,
-        dispatcher: options.outboxDispatcher,
-      });
-    } catch {
-      // Logged in outbox / retried asynchronously without erasing order confirmation
+      await store.createOrder(newOrder, idempotencyKey || undefined);
+      await store.createPortalNotification(portalAlert);
+      for (const job of outboxJobs) {
+        await store.enqueueOutboxJob(job);
+      }
     }
+
+    await processNotificationOutbox({
+      store,
+      config: effectiveConfig,
+      env,
+      dispatcher: options.outboxDispatcher,
+    }).catch(() => console.error('Notification jobs saved for later processing'));
 
     return jsonResponse(
       {
         order: newOrder,
-        notificationsQueued: queuedCount,
+        notificationsQueued: outboxJobs.length,
       },
       201
     );
