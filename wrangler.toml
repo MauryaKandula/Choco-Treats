@@ -19,6 +19,10 @@ ENABLE_PUBLIC_CERTIFICATES = "false"
 ENABLE_EXPERIMENTAL_PRODUCTS = "false"
 MAINTENANCE_MODE = "false"
 
+[[send_email]]
+name = "EMAIL"
+remote = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "choco-by-ammu-db"
